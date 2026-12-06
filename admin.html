@@ -44,6 +44,13 @@
           <p>Изменяйте баллы, внешний вид и имя героя. Изменения появятся в мире класса автоматически.</p>
         </div>
 
+        <div class="admin-tabs" role="tablist" aria-label="Разделы панели учителя">
+          <button class="admin-tab is-active" id="tabHeroes" data-admin-tab="heroes" type="button" role="tab" aria-selected="true">Герои и баллы</button>
+          <button class="admin-tab" id="tabRequests" data-admin-tab="requests" type="button" role="tab" aria-selected="false">Заявки <span id="requestCount" hidden></span></button>
+          <button class="admin-tab" id="tabShop" data-admin-tab="shop" type="button" role="tab" aria-selected="false">Магазин</button>
+        </div>
+
+        <div class="admin-tab-panel" id="heroesPanel" role="tabpanel" aria-labelledby="tabHeroes">
         <section class="dashboard-card dashboard-card--new">
           <div class="card-heading">
             <div>
@@ -86,6 +93,102 @@
             </div>
           </div>
           <div class="admin-list" id="adminRoster" aria-live="polite"></div>
+        </section>
+        </div>
+
+        <section class="admin-tab-panel" id="requestsPanel" role="tabpanel" aria-labelledby="tabRequests" hidden>
+          <div class="dashboard-card">
+            <div class="roster-toolbar">
+              <div>
+                <p class="eyebrow">Покупки учеников</p>
+                <h2>Заявки, требующие решения</h2>
+              </div>
+              <div class="roster-toolbar__tools">
+                <label class="admin-toggle">
+                  <input id="showClosedPurchases" type="checkbox" />
+                  <span>Показать завершённые</span>
+                </label>
+                <button class="button button--quiet" id="refreshPurchases" type="button">Обновить</button>
+              </div>
+            </div>
+            <p class="form-message" id="purchaseMessage" role="status" aria-live="polite"></p>
+            <div class="purchase-list" id="purchaseList" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="admin-tab-panel" id="shopPanel" role="tabpanel" aria-labelledby="tabShop" hidden>
+          <div class="dashboard-card dashboard-card--new">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">Редактор магазина</p>
+                <h2 id="shopFormTitle">Новый товар</h2>
+              </div>
+              <button class="button button--quiet" id="resetShopItem" type="button" hidden>Новый товар</button>
+            </div>
+            <form class="shop-editor" id="shopItemForm">
+              <input id="shopItemId" type="hidden" />
+              <div class="shop-editor__grid">
+                <label class="shop-editor__wide">
+                  Название
+                  <input id="shopTitle" maxlength="80" placeholder="Например, Шарф отладчика" required />
+                </label>
+                <label>
+                  Категория
+                  <select id="shopCategory">
+                    <option value="pet_accessory">Аксессуар героя</option>
+                    <option value="teacher_bonus">Бонус от преподавателя</option>
+                    <option value="home_decoration">Украшение дома</option>
+                  </select>
+                </label>
+                <label>
+                  Цена в листьях
+                  <input id="shopPrice" type="number" min="1" max="10000" value="20" inputmode="numeric" required />
+                </label>
+                <label>
+                  Место крепления
+                  <select id="shopAttachmentSlot">
+                    <option value="head">Голова</option>
+                    <option value="face">Лицо</option>
+                    <option value="neck">Шея</option>
+                    <option value="body">Тело</option>
+                    <option value="back">Спина</option>
+                    <option value="paw">Лапы</option>
+                    <option value="home">Дом</option>
+                    <option value="none">Не нужно</option>
+                  </select>
+                </label>
+                <label>
+                  Лимит на ученика
+                  <input id="shopLimit" type="number" min="1" max="100" value="1" inputmode="numeric" />
+                </label>
+                <label class="shop-editor__wide">
+                  Ссылка на картинку <small>необязательно; подойдёт URL или путь к картинке сайта</small>
+                  <input id="shopImageUrl" type="text" maxlength="1000" placeholder="https://…/hat.png или assets/hat.png" />
+                </label>
+                <label class="shop-editor__wide">
+                  Описание
+                  <textarea id="shopDescription" maxlength="300" rows="3" placeholder="Что получает ученик и как это работает"></textarea>
+                </label>
+              </div>
+              <div class="shop-editor__checks">
+                <label class="admin-toggle"><input id="shopRequiresTeacher" type="checkbox" checked /> <span>Нужно действие или подтверждение преподавателя</span></label>
+                <label class="admin-toggle"><input id="shopIsActive" type="checkbox" checked /> <span>Товар виден ученикам</span></label>
+              </div>
+              <p class="form-message" id="shopMessage" role="status" aria-live="polite"></p>
+              <button class="button button--primary" type="submit">Сохранить товар</button>
+            </form>
+          </div>
+
+          <div class="dashboard-card">
+            <div class="roster-toolbar">
+              <div>
+                <p class="eyebrow">Витрина</p>
+                <h2>Все товары</h2>
+              </div>
+              <button class="button button--quiet" id="refreshShop" type="button">Обновить</button>
+            </div>
+            <div class="shop-admin-list" id="shopAdminList" aria-live="polite"></div>
+          </div>
         </section>
       </section>
     </main>

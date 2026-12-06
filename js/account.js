@@ -23,11 +23,20 @@ const LEVELS = [
 ];
 
 const SHOP_CATEGORIES = [
-  { id: "other", title: "Помощь в коде", subtitle: "Дополнительная поддержка сверх обычной помощи", icon: "⌘" },
-  { id: "lesson", title: "Выбор на занятии", subtitle: "Небольшие идеи, которые делают урок твоим", icon: "✦" },
-  { id: "project", title: "Проектные привилегии", subtitle: "Креативные доработки и обратная связь", icon: "♢" },
-  { id: "cosmetic", title: "Украшения героя", subtitle: "Скоро здесь появятся скины и одежда", icon: "✿" }
+  { id: "pet_accessory", title: "Аксессуары героя", subtitle: "Украшения и будущие предметы для питомца", icon: "✿", fallback: "🎀" },
+  { id: "teacher_bonus", title: "Бонусы от преподавателя", subtitle: "Дополнительные возможности сверх обычной помощи", icon: "✦", fallback: "💡" },
+  { id: "home_decoration", title: "Украшения дома", subtitle: "Заготовка для будущего домика персонажа", icon: "⌂", fallback: "🏡" }
 ];
+
+const ATTACHMENT_SLOT_LABELS = {
+  head: "на голове",
+  face: "на лице",
+  neck: "на шее",
+  body: "на теле",
+  back: "за спиной",
+  paw: "в лапах",
+  home: "в доме"
+};
 
 const config = window.CLASS_WORLD_CONFIG || {};
 const elements = {
@@ -222,17 +231,23 @@ function renderShop(items) {
       const notEnoughLeaves = walletBalance < price;
       const disabled = limitReached || notEnoughLeaves;
       const buttonText = limitReached
-        ? "Уже запрошено"
+        ? (item.requires_teacher_approval ? "Уже запрошено" : "Куплено")
         : notEnoughLeaves
           ? "Нужно " + price + " 🍃"
-          : "Выбрать";
+          : (item.requires_teacher_approval ? "Запросить" : "Купить");
       const limitText = limit === 1
-        ? "Можно запросить один раз"
+        ? (item.requires_teacher_approval ? "Можно запросить один раз" : "Можно купить один раз")
         : limit
           ? "Доступно: " + Math.max(0, limit - purchased) + " из " + limit
-          : "Можно запросить несколько раз";
+          : (item.requires_teacher_approval ? "Можно запросить несколько раз" : "Можно купить несколько раз");
+      const visual = item.image_url
+        ? '<img src="' + escapeHtml(item.image_url) + '" alt="" />'
+        : category.fallback;
+      const attachmentText = ATTACHMENT_SLOT_LABELS[item.attachment_slot]
+        ? " · " + ATTACHMENT_SLOT_LABELS[item.attachment_slot]
+        : "";
       return '<article class="shop-item">' +
-        '<div><span class="shop-item__category">' + escapeHtml(category.title) + '</span><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p><p>' + limitText + '</p></div>' +
+        '<div class="shop-item__main"><span class="shop-item__visual">' + visual + '</span><div><span class="shop-item__category">' + escapeHtml(category.title) + attachmentText + '</span><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p><p>' + limitText + '</p></div></div>' +
         '<div class="shop-item__action"><span class="shop-item__price">🍃 ' + price + '</span>' +
         '<button class="shop-buy" type="button" data-buy-shop-item="' + item.id + '"' + (disabled ? " disabled" : "") + '>' + buttonText + '</button></div>' +
         '</article>';
@@ -255,7 +270,10 @@ async function buyShopItem(itemId) {
   const item = state.shopItems.find(function (candidate) { return candidate.id === itemId; });
   if (!item || !state.student) return;
   const price = Number(item.price);
-  if (!window.confirm("Потратить " + price + " листьев на награду «" + item.title + "»? Заявка будет отправлена преподавателю.")) return;
+  const action = item.requires_teacher_approval
+    ? "Заявка будет отправлена преподавателю."
+    : "Предмет будет закреплён за твоим героем.";
+  if (!window.confirm("Потратить " + price + " листьев на награду «" + item.title + "»? " + action)) return;
 
   setMessage(elements.shopMessage, "Отправляю заявку…", true);
   const result = await state.client.rpc("student_buy_shop_item", { p_item_id: itemId });
@@ -269,7 +287,13 @@ async function buyShopItem(itemId) {
   if (purchase) state.student.wallet_balance = Number(purchase.wallet_balance);
   renderStudent();
   await loadShop();
-  setMessage(elements.shopMessage, "Заявка на «" + item.title + "» отправлена преподавателю. Списано: " + price + " 🍃.", true);
+  setMessage(
+    elements.shopMessage,
+    purchase?.status === "requested"
+      ? "Заявка на «" + item.title + "» отправлена преподавателю. Списано: " + price + " 🍃."
+      : "Покупка «" + item.title + "» оформлена. Списано: " + price + " 🍃. Предмет сохранён за героем.",
+    true
+  );
 }
 
 async function loadStudent() {

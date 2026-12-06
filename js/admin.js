@@ -22,6 +22,31 @@ const LEVELS = [
   { min: 50, max: Infinity, title: "Легенда", mood: "legend" }
 ];
 
+const SHOP_CATEGORIES = {
+  pet_accessory: "Аксессуар героя",
+  teacher_bonus: "Бонус от преподавателя",
+  home_decoration: "Украшение дома"
+};
+
+const ATTACHMENT_SLOTS = {
+  head: "Голова",
+  face: "Лицо",
+  neck: "Шея",
+  body: "Тело",
+  back: "Спина",
+  paw: "Лапы",
+  home: "Дом",
+  none: "Не нужно"
+};
+
+const PURCHASE_STATUSES = {
+  requested: "Ожидает решения",
+  approved: "Подтверждено",
+  fulfilled: "Выполнено",
+  declined: "Отклонено",
+  cancelled: "Отменено"
+};
+
 const config = window.CLASS_WORLD_CONFIG || {};
 const elements = {
   classTitle: document.querySelector("#classTitle"),
@@ -36,7 +61,32 @@ const elements = {
   studentMessage: document.querySelector("#studentMessage"),
   studentSearch: document.querySelector("#studentSearch"),
   adminRoster: document.querySelector("#adminRoster"),
-  adminCount: document.querySelector("#adminCount")
+  adminCount: document.querySelector("#adminCount"),
+  tabs: Array.from(document.querySelectorAll("[data-admin-tab]")),
+  heroesPanel: document.querySelector("#heroesPanel"),
+  requestsPanel: document.querySelector("#requestsPanel"),
+  shopPanel: document.querySelector("#shopPanel"),
+  requestCount: document.querySelector("#requestCount"),
+  showClosedPurchases: document.querySelector("#showClosedPurchases"),
+  refreshPurchases: document.querySelector("#refreshPurchases"),
+  purchaseMessage: document.querySelector("#purchaseMessage"),
+  purchaseList: document.querySelector("#purchaseList"),
+  shopItemForm: document.querySelector("#shopItemForm"),
+  shopItemId: document.querySelector("#shopItemId"),
+  shopFormTitle: document.querySelector("#shopFormTitle"),
+  resetShopItem: document.querySelector("#resetShopItem"),
+  shopTitle: document.querySelector("#shopTitle"),
+  shopCategory: document.querySelector("#shopCategory"),
+  shopPrice: document.querySelector("#shopPrice"),
+  shopAttachmentSlot: document.querySelector("#shopAttachmentSlot"),
+  shopLimit: document.querySelector("#shopLimit"),
+  shopImageUrl: document.querySelector("#shopImageUrl"),
+  shopDescription: document.querySelector("#shopDescription"),
+  shopRequiresTeacher: document.querySelector("#shopRequiresTeacher"),
+  shopIsActive: document.querySelector("#shopIsActive"),
+  shopMessage: document.querySelector("#shopMessage"),
+  refreshShop: document.querySelector("#refreshShop"),
+  shopAdminList: document.querySelector("#shopAdminList")
 };
 
 const state = {
@@ -44,7 +94,10 @@ const state = {
   backendReady: false,
   students: [],
   isAdmin: false,
-  search: ""
+  search: "",
+  activeTab: "heroes",
+  shopItems: [],
+  purchases: []
 };
 
 function escapeHtml(value) {
@@ -128,6 +181,117 @@ function showLogin(message) {
   setMessage(elements.loginMessage, message || "", false);
 }
 
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
+function setActiveTab(tabId) {
+  state.activeTab = tabId;
+  const panels = {
+    heroes: elements.heroesPanel,
+    requests: elements.requestsPanel,
+    shop: elements.shopPanel
+  };
+  elements.tabs.forEach(function (tab) {
+    const selected = tab.dataset.adminTab === tabId;
+    tab.classList.toggle("is-active", selected);
+    tab.setAttribute("aria-selected", String(selected));
+  });
+  Object.entries(panels).forEach(function (entry) {
+    entry[1].hidden = entry[0] !== tabId;
+  });
+  if (tabId === "requests") loadPurchases();
+  if (tabId === "shop") loadShopItems();
+}
+
+function categoryLabel(category) {
+  return SHOP_CATEGORIES[category] || category;
+}
+
+function statusLabel(status) {
+  return PURCHASE_STATUSES[status] || status;
+}
+
+function resetShopEditor() {
+  elements.shopItemForm.reset();
+  elements.shopItemId.value = "";
+  elements.shopFormTitle.textContent = "Новый товар";
+  elements.resetShopItem.hidden = true;
+  elements.shopCategory.value = "pet_accessory";
+  elements.shopPrice.value = "20";
+  elements.shopLimit.value = "1";
+  elements.shopAttachmentSlot.value = "head";
+  elements.shopRequiresTeacher.checked = false;
+  elements.shopIsActive.checked = true;
+  setMessage(elements.shopMessage, "");
+  syncShopFormCategory();
+}
+
+function syncShopFormCategory() {
+  const category = elements.shopCategory.value;
+  const slot = elements.shopAttachmentSlot;
+  if (category === "teacher_bonus") {
+    slot.value = "none";
+    slot.disabled = true;
+    elements.shopRequiresTeacher.checked = true;
+  } else if (category === "home_decoration") {
+    slot.value = "home";
+    slot.disabled = true;
+  } else {
+    slot.disabled = false;
+    if (!Object.prototype.hasOwnProperty.call(ATTACHMENT_SLOTS, slot.value) || ["home", "none"].includes(slot.value)) slot.value = "head";
+  }
+}
+
+function renderShopItems() {
+  const rows = state.shopItems.map(function (item) {
+    const image = item.image_url
+      ? '<img src="' + escapeHtml(item.image_url) + '" alt="" />'
+      : (item.category === "pet_accessory" ? "✿" : item.category === "home_decoration" ? "⌂" : "✦");
+    const stateText = item.is_active ? "Виден ученикам" : "Скрыт";
+    return '<article class="shop-admin-item" data-shop-item-id="' + item.id + '">' +
+      '<span class="shop-admin-item__visual">' + image + '</span>' +
+      '<div><span class="shop-admin-item__meta">' + escapeHtml(categoryLabel(item.category)) + ' · ' + escapeHtml(ATTACHMENT_SLOTS[item.attachment_slot] || "—") + '</span>' +
+      '<strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description || "Без описания") + '</p>' +
+      '<small>' + (item.requires_teacher_approval ? "Нужна заявка учителю" : "Покупка сразу") + ' · ' + stateText + ' · купили: ' + Number(item.purchases_count || 0) + '</small></div>' +
+      '<div class="shop-admin-item__actions"><b>🍃 ' + Number(item.price) + '</b><button class="admin-action" data-edit-shop-item type="button">Изменить</button></div>' +
+      '</article>';
+  }).join("");
+  elements.shopAdminList.innerHTML = rows || '<p class="admin-list__empty">Товаров пока нет. Добавьте первый выше.</p>';
+}
+
+function renderPurchases() {
+  const openRequests = state.purchases.filter(function (purchase) { return purchase.purchase_status === "requested"; });
+  elements.requestCount.hidden = openRequests.length === 0;
+  elements.requestCount.textContent = String(openRequests.length);
+
+  const rows = state.purchases.map(function (purchase) {
+    const status = purchase.purchase_status;
+    let actions = "";
+    if (status === "requested") {
+      actions = '<button class="admin-action" data-review-purchase="approved" type="button">Подтвердить</button>' +
+        '<button class="admin-action admin-action--small admin-action--delete" data-review-purchase="declined" type="button" aria-label="Отклонить заявку">×</button>';
+    } else if (status === "approved") {
+      actions = '<button class="admin-action" data-review-purchase="fulfilled" type="button">Отметить выполненной</button>' +
+        '<button class="admin-action admin-action--small admin-action--delete" data-review-purchase="declined" type="button" aria-label="Отклонить заявку">×</button>';
+    }
+    return '<article class="purchase-item" data-purchase-id="' + Number(purchase.purchase_id) + '">' +
+      '<div><span class="purchase-item__status purchase-item__status--' + escapeHtml(status) + '">' + escapeHtml(statusLabel(status)) + '</span>' +
+      '<strong>' + escapeHtml(purchase.item_title) + '</strong><p>' + escapeHtml(purchase.student_name) + ' · ' + escapeHtml(categoryLabel(purchase.item_category)) + ' · 🍃 ' + Number(purchase.price_paid) + '</p>' +
+      '<small>Запрошено: ' + formatDate(purchase.created_at) + (purchase.reviewed_at ? ' · Решение: ' + formatDate(purchase.reviewed_at) : '') + '</small></div>' +
+      '<div class="purchase-item__actions">' + actions + '</div></article>';
+  }).join("");
+  elements.purchaseList.innerHTML = rows || '<p class="admin-list__empty">Заявок здесь пока нет.</p>';
+}
+
 function renderRoster() {
   if (!state.isAdmin) return;
   const students = state.students.slice().sort(function (a, b) {
@@ -170,6 +334,111 @@ async function loadStudents() {
   renderRoster();
 }
 
+async function loadShopItems() {
+  if (!state.isAdmin) return;
+  const result = await state.client.rpc("admin_shop_catalog");
+  if (result.error) {
+    console.error("Не удалось загрузить товары:", result.error);
+    setMessage(elements.shopMessage, "Не удалось загрузить товары: " + result.error.message);
+    return;
+  }
+  state.shopItems = result.data || [];
+  renderShopItems();
+}
+
+async function loadPurchases() {
+  if (!state.isAdmin) return;
+  setMessage(elements.purchaseMessage, "");
+  const result = await state.client.rpc("admin_shop_purchases", {
+    p_only_open: !elements.showClosedPurchases.checked
+  });
+  if (result.error) {
+    console.error("Не удалось загрузить заявки:", result.error);
+    setMessage(elements.purchaseMessage, "Не удалось загрузить заявки: " + result.error.message);
+    return;
+  }
+  state.purchases = result.data || [];
+  renderPurchases();
+}
+
+function editShopItem(item) {
+  if (!item) return;
+  elements.shopItemId.value = item.id;
+  elements.shopFormTitle.textContent = "Редактирование товара";
+  elements.resetShopItem.hidden = false;
+  elements.shopTitle.value = item.title;
+  elements.shopCategory.value = item.category;
+  elements.shopPrice.value = String(item.price);
+  elements.shopLimit.value = item.per_student_limit === null ? "" : String(item.per_student_limit);
+  elements.shopImageUrl.value = item.image_url || "";
+  elements.shopDescription.value = item.description || "";
+  elements.shopRequiresTeacher.checked = Boolean(item.requires_teacher_approval);
+  elements.shopIsActive.checked = Boolean(item.is_active);
+  syncShopFormCategory();
+  elements.shopAttachmentSlot.value = item.attachment_slot;
+  setMessage(elements.shopMessage, "");
+  elements.shopItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function saveShopItem(event) {
+  event.preventDefault();
+  setMessage(elements.shopMessage, "");
+  const price = Number(elements.shopPrice.value);
+  const limitText = elements.shopLimit.value.trim();
+  const limit = limitText === "" ? null : Number(limitText);
+  if (!Number.isInteger(price) || price < 1 || price > 10000) {
+    setMessage(elements.shopMessage, "Цена: целое число от 1 до 10 000.");
+    return;
+  }
+  if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 100)) {
+    setMessage(elements.shopMessage, "Лимит: целое число от 1 до 100 или пустое поле.");
+    return;
+  }
+  const result = await state.client.rpc("admin_save_shop_item", {
+    p_item_id: elements.shopItemId.value || null,
+    p_title: elements.shopTitle.value.trim(),
+    p_description: elements.shopDescription.value.trim(),
+    p_price: price,
+    p_category: elements.shopCategory.value,
+    p_image_url: elements.shopImageUrl.value.trim(),
+    p_attachment_slot: elements.shopAttachmentSlot.value,
+    p_requires_teacher_approval: elements.shopRequiresTeacher.checked,
+    p_per_student_limit: limit,
+    p_is_active: elements.shopIsActive.checked
+  });
+  if (result.error) {
+    console.error("Не удалось сохранить товар:", result.error);
+    setMessage(elements.shopMessage, "Не удалось сохранить товар: " + result.error.message);
+    return;
+  }
+  resetShopEditor();
+  setMessage(elements.shopMessage, "Товар сохранён.", true);
+  await loadShopItems();
+}
+
+async function reviewPurchase(purchaseId, nextStatus) {
+  const purchase = state.purchases.find(function (item) { return Number(item.purchase_id) === Number(purchaseId); });
+  if (!purchase) return;
+  const action = nextStatus === "declined"
+    ? "Отклонить заявку и вернуть ученику листья?"
+    : nextStatus === "approved"
+      ? "Подтвердить заявку?"
+      : "Отметить награду выполненной?";
+  if (!window.confirm(action)) return;
+  const result = await state.client.rpc("admin_review_shop_purchase", {
+    p_purchase_id: Number(purchaseId),
+    p_status: nextStatus
+  });
+  if (result.error) {
+    console.error("Не удалось обработать заявку:", result.error);
+    setMessage(elements.purchaseMessage, "Не удалось обработать заявку: " + result.error.message);
+    return;
+  }
+  setMessage(elements.purchaseMessage, nextStatus === "declined" ? "Заявка отклонена, листья возвращены." : "Статус заявки обновлён.", true);
+  await loadPurchases();
+  await loadShopItems();
+}
+
 async function checkAdmin() {
   const session = await state.client.auth.getSession();
   if (!session.data.session) {
@@ -188,6 +457,7 @@ async function checkAdmin() {
   elements.adminView.hidden = false;
   elements.signOut.hidden = false;
   await loadStudents();
+  await Promise.all([loadShopItems(), loadPurchases()]);
   return true;
 }
 
@@ -295,6 +565,11 @@ async function connect() {
 }
 
 function wireEvents() {
+  elements.tabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      setActiveTab(tab.dataset.adminTab);
+    });
+  });
   elements.studentForm.addEventListener("submit", createStudent);
   elements.studentSearch.addEventListener("input", function () {
     state.search = elements.studentSearch.value;
@@ -325,6 +600,23 @@ function wireEvents() {
       saveStudent(event.target.closest(".admin-person"));
     }
   });
+  elements.showClosedPurchases.addEventListener("change", loadPurchases);
+  elements.refreshPurchases.addEventListener("click", loadPurchases);
+  elements.purchaseList.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-review-purchase]");
+    const row = event.target.closest("[data-purchase-id]");
+    if (button && row) reviewPurchase(row.dataset.purchaseId, button.dataset.reviewPurchase);
+  });
+  elements.shopCategory.addEventListener("change", syncShopFormCategory);
+  elements.shopItemForm.addEventListener("submit", saveShopItem);
+  elements.resetShopItem.addEventListener("click", resetShopEditor);
+  elements.refreshShop.addEventListener("click", loadShopItems);
+  elements.shopAdminList.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-edit-shop-item]");
+    const row = event.target.closest("[data-shop-item-id]");
+    if (!button || !row) return;
+    editShopItem(state.shopItems.find(function (item) { return item.id === row.dataset.shopItemId; }));
+  });
 }
 
 function start() {
@@ -332,6 +624,7 @@ function start() {
   elements.classTitle.textContent = config.classTitle || "Лес открытий";
   elements.studentAvatar.innerHTML = selectOptions(AVATARS, AVATARS[0].id);
   elements.studentColor.innerHTML = selectOptions(COLORS, COLORS[0].id);
+  resetShopEditor();
   wireEvents();
   connect();
 }

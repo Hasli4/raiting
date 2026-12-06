@@ -110,6 +110,9 @@
 .shop-placeholder strong { display: block; color: var(--forest); font-size: 14px; }
 .shop-placeholder p { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.4; }
 .shop-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 17px; background: #fffefa; }
+.shop-item__main { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 12px; }
+.shop-item__visual { width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; border-radius: 14px; color: #47754f; background: #edf6e7; font-size: 23px; }
+.shop-item__visual img { width: 100%; height: 100%; object-fit: cover; }
 .shop-item__category { display: inline-block; margin-bottom: 5px; color: #668a5e; font-size: 10px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
 .shop-item strong { display: block; font-size: 15px; }
 .shop-item p { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.4; }
