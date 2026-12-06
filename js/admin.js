@@ -223,6 +223,12 @@ function statusLabel(status) {
   return PURCHASE_STATUSES[status] || status;
 }
 
+function customAccessoryImageUrl(path) {
+  const cleanPath = String(path || "").replace(/^\/+/, "");
+  if (!cleanPath || !config.supabaseUrl) return "";
+  return String(config.supabaseUrl).replace(/\/$/, "") + "/storage/v1/object/public/custom-accessories/" + cleanPath.split("/").map(encodeURIComponent).join("/");
+}
+
 function resetShopEditor() {
   elements.shopItemForm.reset();
   elements.shopItemId.value = "";
@@ -234,6 +240,8 @@ function resetShopEditor() {
   elements.shopAttachmentSlot.value = "head";
   elements.shopRequiresTeacher.checked = false;
   elements.shopIsActive.checked = true;
+  elements.shopCategory.disabled = false;
+  elements.shopRequiresTeacher.disabled = false;
   setMessage(elements.shopMessage, "");
   syncShopFormCategory();
   updateShopImagePreview();
@@ -260,6 +268,17 @@ function syncShopFormCategory() {
   }
 }
 
+function lockCustomAccessoryEditor(isCustomAccessory) {
+  if (!isCustomAccessory) return;
+  elements.shopCategory.value = "pet_accessory";
+  elements.shopAttachmentSlot.value = "head";
+  elements.shopRequiresTeacher.checked = true;
+  elements.shopCategory.disabled = true;
+  elements.shopAttachmentSlot.disabled = true;
+  elements.shopRequiresTeacher.disabled = true;
+  elements.shopImageHelp.textContent = "это особый товар: ученик загружает свою картинку, а вы только проверяете заявку";
+}
+
 function updateShopImagePreview() {
   const source = elements.shopImageUrl.value.trim();
   const safeSource = source && !/^javascript:/i.test(source) && !/^data:/i.test(source) ? source : "";
@@ -277,7 +296,7 @@ function renderShopItems() {
       '<span class="shop-admin-item__visual">' + image + '</span>' +
       '<div><span class="shop-admin-item__meta">' + escapeHtml(categoryLabel(item.category)) + ' · ' + escapeHtml(ATTACHMENT_SLOTS[item.attachment_slot] || "—") + '</span>' +
       '<strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description || "Без описания") + '</p>' +
-      '<small>' + (item.requires_teacher_approval ? "Нужна заявка учителю" : "Покупка сразу") + ' · ' + stateText + ' · купили: ' + Number(item.purchases_count || 0) + '</small></div>' +
+      '<small>' + (item.is_custom_accessory ? "Ученик загружает свою картинку · " : "") + (item.requires_teacher_approval ? "Нужна заявка учителю" : "Покупка сразу") + ' · ' + stateText + ' · купили: ' + Number(item.purchases_count || 0) + '</small></div>' +
       '<div class="shop-admin-item__actions"><b>🍃 ' + Number(item.price) + '</b><button class="admin-action" data-edit-shop-item type="button">Изменить</button></div>' +
       '</article>';
   }).join("");
@@ -291,6 +310,13 @@ function renderPurchases() {
 
   const rows = state.purchases.map(function (purchase) {
     const status = purchase.purchase_status;
+    const customImageUrl = purchase.is_custom_accessory ? customAccessoryImageUrl(purchase.custom_image_path) : "";
+    const customDetails = customImageUrl
+      ? '<a class="purchase-item__custom-image" href="' + escapeHtml(customImageUrl) + '" target="_blank" rel="noopener noreferrer" title="Открыть картинку в новой вкладке"><img src="' + escapeHtml(customImageUrl) + '" alt="Картинка аксессуара от ' + escapeHtml(purchase.student_name) + '" /></a>'
+      : "";
+    const customSlot = purchase.is_custom_accessory
+      ? ' · свой аксессуар' + (purchase.custom_attachment_slot ? ': ' + escapeHtml(ATTACHMENT_SLOTS[purchase.custom_attachment_slot] || purchase.custom_attachment_slot) : "")
+      : "";
     let actions = "";
     if (status === "requested") {
       actions = '<button class="admin-action" data-review-purchase="approved" type="button">Подтвердить</button>' +
@@ -300,8 +326,8 @@ function renderPurchases() {
         '<button class="admin-action admin-action--small admin-action--delete" data-review-purchase="declined" type="button" aria-label="Отклонить заявку">×</button>';
     }
     return '<article class="purchase-item" data-purchase-id="' + Number(purchase.purchase_id) + '">' +
-      '<div><span class="purchase-item__status purchase-item__status--' + escapeHtml(status) + '">' + escapeHtml(statusLabel(status)) + '</span>' +
-      '<strong>' + escapeHtml(purchase.item_title) + '</strong><p>' + escapeHtml(purchase.student_name) + ' · ' + escapeHtml(categoryLabel(purchase.item_category)) + ' · 🍃 ' + Number(purchase.price_paid) + '</p>' +
+      customDetails + '<div><span class="purchase-item__status purchase-item__status--' + escapeHtml(status) + '">' + escapeHtml(statusLabel(status)) + '</span>' +
+      '<strong>' + escapeHtml(purchase.item_title) + '</strong><p>' + escapeHtml(purchase.student_name) + ' · ' + escapeHtml(categoryLabel(purchase.item_category)) + customSlot + ' · 🍃 ' + Number(purchase.price_paid) + '</p>' +
       '<small>Запрошено: ' + formatDate(purchase.created_at) + (purchase.reviewed_at ? ' · Решение: ' + formatDate(purchase.reviewed_at) : '') + '</small></div>' +
       '<div class="purchase-item__actions">' + actions + '</div></article>';
   }).join("");
@@ -392,6 +418,7 @@ function editShopItem(item) {
   elements.shopIsActive.checked = Boolean(item.is_active);
   syncShopFormCategory();
   elements.shopAttachmentSlot.value = item.attachment_slot;
+  lockCustomAccessoryEditor(Boolean(item.is_custom_accessory));
   updateShopImagePreview();
   setMessage(elements.shopMessage, "");
   elements.shopItemForm.scrollIntoView({ behavior: "smooth", block: "start" });

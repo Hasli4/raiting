@@ -153,6 +153,42 @@
       </section>
     </main>
 
+    <dialog class="custom-accessory-dialog" id="customAccessoryDialog" aria-labelledby="customAccessoryTitle">
+      <form class="custom-accessory-dialog__form" id="customAccessoryForm" method="dialog">
+        <div class="custom-accessory-dialog__heading">
+          <div>
+            <p class="eyebrow">Заявка в мастерскую</p>
+            <h2 id="customAccessoryTitle">Свой аксессуар</h2>
+          </div>
+          <button class="dialog-close" id="closeCustomAccessory" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <p class="custom-accessory-dialog__copy">Выбери место на герое и загрузи рисунок аксессуара. После проверки преподавателем предмет появится в инвентаре.</p>
+        <label>
+          Место на герое
+          <select id="customAccessorySlot">
+            <option value="head">Голова</option>
+            <option value="face">Лицо</option>
+            <option value="neck">Шея</option>
+            <option value="body">Тело</option>
+            <option value="back">Спина</option>
+            <option value="paw">Лапы</option>
+          </select>
+        </label>
+        <label>
+          Картинка аксессуара
+          <input id="customAccessoryFile" type="file" accept="image/png,image/jpeg,image/webp" required />
+          <small>PNG, JPEG или WebP до 2 МБ. Лучше выбрать картинку с прозрачным фоном.</small>
+        </label>
+        <div class="custom-accessory-preview" id="customAccessoryPreview" hidden><img id="customAccessoryPreviewImage" alt="Предпросмотр будущего аксессуара" /></div>
+        <p class="custom-accessory-dialog__notice">Не загружай фотографии людей, личные данные, ссылки, чужие работы или неподходящие изображения. После одобрения картинка будет видна в общем мире.</p>
+        <p class="form-message" id="customAccessoryMessage" role="status" aria-live="polite"></p>
+        <div class="custom-accessory-dialog__actions">
+          <button class="button button--quiet" id="cancelCustomAccessory" type="button">Отмена</button>
+          <button class="button button--primary" id="submitCustomAccessory" type="submit">Отправить на проверку</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="app.config.js"></script>
     <script type="module" src="js/account.js"></script>
   </body>

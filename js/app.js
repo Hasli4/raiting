@@ -127,6 +127,13 @@ function crownSvg(mood) {
 function getAccessoryImageUrl(accessory) {
   const source = accessory && typeof accessory === "object" ? String(accessory.image_url || "").trim() : "";
   if (!source || /^javascript:/i.test(source) || /^data:/i.test(source)) return "";
+  if (source.startsWith("storage:")) {
+    const storagePath = source.slice("storage:".length).replace(/^\/+/, "");
+    const parts = storagePath.split("/").filter(Boolean);
+    const bucket = parts.shift();
+    if (!bucket || !parts.length || !config.supabaseUrl) return "";
+    return String(config.supabaseUrl).replace(/\/$/, "") + "/storage/v1/object/public/" + encodeURIComponent(bucket) + "/" + parts.map(encodeURIComponent).join("/");
+  }
   return source;
 }
 
@@ -139,6 +146,14 @@ const ACCESSORY_POSITIONS = {
   paw: { x: 52, y: 67, width: 37, height: 28 }
 };
 
+function getAccessoryPosition(slot, avatarId) {
+  const position = ACCESSORY_POSITIONS[slot];
+  if (slot === "neck" && (avatarId === "cat" || avatarId === "fox")) {
+    return { ...position, x: 13, y: 27, width: 64, height: 64 };
+  }
+  return position;
+}
+
 function equippedAccessorySvg(student) {
   const equipped = student && student.equipped_accessories && typeof student.equipped_accessories === "object"
     ? student.equipped_accessories
@@ -146,7 +161,7 @@ function equippedAccessorySvg(student) {
   return ["head", "face", "neck", "body", "back", "paw"].map(function (slot) {
     const imageUrl = getAccessoryImageUrl(equipped[slot]);
     if (!imageUrl) return "";
-    const position = ACCESSORY_POSITIONS[slot];
+    const position = getAccessoryPosition(slot, student.avatar_id);
     return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
   }).join("");
 }

@@ -48,6 +48,14 @@ const ACCESSORY_POSITIONS = {
   paw: { x: 52, y: 67, width: 37, height: 28 }
 };
 
+function getAccessoryPosition(slot, avatarId) {
+  const position = ACCESSORY_POSITIONS[slot];
+  if (slot === "neck" && (avatarId === "cat" || avatarId === "fox")) {
+    return { ...position, x: 13, y: 27, width: 64, height: 64 };
+  }
+  return position;
+}
+
 const config = window.CLASS_WORLD_CONFIG || {};
 const elements = {
   classTitle: document.querySelector("#classTitle"),
@@ -82,7 +90,18 @@ const elements = {
   nextLevelText: document.querySelector("#nextLevelText"),
   walletBalance: document.querySelector("#walletBalance"),
   shopList: document.querySelector("#shopList"),
-  shopMessage: document.querySelector("#shopMessage")
+  shopMessage: document.querySelector("#shopMessage"),
+  customAccessoryDialog: document.querySelector("#customAccessoryDialog"),
+  customAccessoryForm: document.querySelector("#customAccessoryForm"),
+  customAccessoryTitle: document.querySelector("#customAccessoryTitle"),
+  customAccessorySlot: document.querySelector("#customAccessorySlot"),
+  customAccessoryFile: document.querySelector("#customAccessoryFile"),
+  customAccessoryPreview: document.querySelector("#customAccessoryPreview"),
+  customAccessoryPreviewImage: document.querySelector("#customAccessoryPreviewImage"),
+  customAccessoryMessage: document.querySelector("#customAccessoryMessage"),
+  closeCustomAccessory: document.querySelector("#closeCustomAccessory"),
+  cancelCustomAccessory: document.querySelector("#cancelCustomAccessory"),
+  submitCustomAccessory: document.querySelector("#submitCustomAccessory")
 };
 
 const state = {
@@ -95,7 +114,9 @@ const state = {
   shopItems: [],
   accessoryItems: [],
   equippedAccessories: {},
-  equippingSlot: ""
+  equippingSlot: "",
+  customAccessoryItem: null,
+  customAccessoryPreviewUrl: ""
 };
 
 function escapeHtml(value) {
@@ -110,6 +131,13 @@ function escapeHtml(value) {
 function getAccessoryImageUrl(accessory) {
   const source = accessory && typeof accessory === "object" ? String(accessory.image_url || "").trim() : "";
   if (!source || /^javascript:/i.test(source) || /^data:/i.test(source)) return "";
+  if (source.startsWith("storage:")) {
+    const storagePath = source.slice("storage:".length).replace(/^\/+/, "");
+    const parts = storagePath.split("/").filter(Boolean);
+    const bucket = parts.shift();
+    if (!bucket || !parts.length || !config.supabaseUrl) return "";
+    return String(config.supabaseUrl).replace(/\/$/, "") + "/storage/v1/object/public/" + encodeURIComponent(bucket) + "/" + parts.map(encodeURIComponent).join("/");
+  }
   return source;
 }
 
@@ -121,7 +149,7 @@ function equippedAccessorySvg(student) {
     const accessory = accessories[slot];
     const imageUrl = getAccessoryImageUrl(accessory);
     if (!imageUrl) return "";
-    const position = ACCESSORY_POSITIONS[slot];
+    const position = getAccessoryPosition(slot, student.avatar_id);
     return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
   }).join("");
 }
@@ -353,16 +381,18 @@ function renderShop(items) {
         : limit
           ? "Доступно: " + Math.max(0, limit - purchased) + " из " + limit
           : (item.requires_teacher_approval ? "Можно запросить несколько раз" : "Можно купить несколько раз");
-      const visual = item.image_url
-        ? '<img src="' + escapeHtml(item.image_url) + '" alt="" />'
+      const imageUrl = getAccessoryImageUrl(item);
+      const visual = imageUrl
+        ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
         : category.fallback;
       const attachmentText = ATTACHMENT_SLOT_LABELS[item.attachment_slot]
-        ? " · " + ATTACHMENT_SLOT_LABELS[item.attachment_slot]
+        ? (item.is_custom_accessory ? " · место выбираешь сам" : " · " + ATTACHMENT_SLOT_LABELS[item.attachment_slot])
         : "";
+      const isCustomAccessory = Boolean(item.is_custom_accessory);
       return '<article class="shop-item">' +
         '<div class="shop-item__main"><span class="shop-item__visual">' + visual + '</span><div><span class="shop-item__category">' + escapeHtml(category.title) + attachmentText + '</span><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p><p>' + limitText + '</p></div></div>' +
         '<div class="shop-item__action"><span class="shop-item__price">🍃 ' + price + '</span>' +
-        '<button class="shop-buy" type="button" data-buy-shop-item="' + item.id + '"' + (disabled ? " disabled" : "") + '>' + buttonText + '</button></div>' +
+        '<button class="shop-buy" type="button" data-' + (isCustomAccessory ? "request-custom-accessory" : "buy-shop-item") + '="' + item.id + '"' + (disabled ? " disabled" : "") + '>' + (isCustomAccessory && !limitReached && !notEnoughLeaves ? "Загрузить и отправить" : buttonText) + '</button></div>' +
         '</article>';
     }).join("");
     return '<section class="shop-section"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + category.icon + '</span><div><h3>' + category.title + '</h3><p>' + category.subtitle + '</p></div></div><div class="shop-section__items">' + cards + '</div></section>';
@@ -406,6 +436,98 @@ async function buyShopItem(itemId) {
       : "Покупка «" + item.title + "» оформлена. Списано: " + price + " 🍃. Предмет сохранён за героем.",
     true
   );
+}
+
+function closeCustomAccessoryDialog() {
+  if (state.customAccessoryPreviewUrl) URL.revokeObjectURL(state.customAccessoryPreviewUrl);
+  state.customAccessoryPreviewUrl = "";
+  state.customAccessoryItem = null;
+  elements.customAccessoryForm.reset();
+  elements.customAccessoryPreview.hidden = true;
+  setMessage(elements.customAccessoryMessage, "");
+  if (elements.customAccessoryDialog.open) elements.customAccessoryDialog.close();
+}
+
+function previewCustomAccessoryFile() {
+  if (state.customAccessoryPreviewUrl) URL.revokeObjectURL(state.customAccessoryPreviewUrl);
+  state.customAccessoryPreviewUrl = "";
+  const file = elements.customAccessoryFile.files && elements.customAccessoryFile.files[0];
+  if (!file) {
+    elements.customAccessoryPreview.hidden = true;
+    return;
+  }
+  state.customAccessoryPreviewUrl = URL.createObjectURL(file);
+  elements.customAccessoryPreviewImage.src = state.customAccessoryPreviewUrl;
+  elements.customAccessoryPreview.hidden = false;
+}
+
+function openCustomAccessoryDialog(itemId) {
+  const item = state.shopItems.find(function (candidate) { return candidate.id === itemId; });
+  if (!item || !item.is_custom_accessory || !state.student) return;
+  const price = Number(item.price);
+  if (Number(state.student.wallet_balance || 0) < price) {
+    setMessage(elements.shopMessage, "Для этой заявки нужно " + price + " 🍃.");
+    return;
+  }
+  state.customAccessoryItem = item;
+  elements.customAccessoryForm.reset();
+  elements.customAccessoryTitle.textContent = item.title;
+  elements.customAccessoryPreview.hidden = true;
+  setMessage(elements.customAccessoryMessage, "Цена заявки: " + price + " 🍃. Листья спишутся после отправки.");
+  elements.customAccessoryDialog.showModal();
+}
+
+function getUploadExtension(file) {
+  const typeMap = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+  return typeMap[file.type] || "";
+}
+
+async function submitCustomAccessory(event) {
+  event.preventDefault();
+  const item = state.customAccessoryItem;
+  const file = elements.customAccessoryFile.files && elements.customAccessoryFile.files[0];
+  if (!item || !file || !state.session?.user) return;
+  const extension = getUploadExtension(file);
+  if (!extension || file.size > 2 * 1024 * 1024) {
+    setMessage(elements.customAccessoryMessage, "Подойдёт только PNG, JPEG или WebP размером до 2 МБ.");
+    return;
+  }
+  if (!window.confirm("Отправить аксессуар на проверку и списать " + Number(item.price) + " 🍃? После одобрения он появится в инвентаре.")) return;
+
+  const path = state.session.user.id + "/" + crypto.randomUUID() + "." + extension;
+  elements.submitCustomAccessory.disabled = true;
+  setMessage(elements.customAccessoryMessage, "Загружаю картинку…", true);
+  const upload = await state.client.storage.from("custom-accessories").upload(path, file, {
+    cacheControl: "31536000",
+    upsert: false,
+    contentType: file.type
+  });
+  if (upload.error) {
+    console.error("Не удалось загрузить картинку аксессуара:", upload.error);
+    elements.submitCustomAccessory.disabled = false;
+    setMessage(elements.customAccessoryMessage, "Не удалось загрузить картинку: " + upload.error.message + " Отправь это сообщение преподавателю.");
+    return;
+  }
+
+  setMessage(elements.customAccessoryMessage, "Отправляю заявку преподавателю…", true);
+  const result = await state.client.rpc("student_submit_custom_accessory", {
+    p_item_id: item.id,
+    p_attachment_slot: elements.customAccessorySlot.value,
+    p_image_path: path
+  });
+  elements.submitCustomAccessory.disabled = false;
+  if (result.error) {
+    console.error("Не удалось отправить заявку на свой аксессуар:", result.error);
+    await state.client.storage.from("custom-accessories").remove([path]).catch(function () {});
+    setMessage(elements.customAccessoryMessage, "Не удалось отправить заявку: " + result.error.message + " Отправь это сообщение преподавателю.");
+    return;
+  }
+
+  const purchase = result.data && result.data[0];
+  if (purchase) state.student.wallet_balance = Number(purchase.wallet_balance);
+  await Promise.all([loadShop(), loadAccessoryInventory()]);
+  closeCustomAccessoryDialog();
+  setMessage(elements.shopMessage, "Заявка на свой аксессуар отправлена. Она появится в инвентаре после одобрения преподавателем.", true);
 }
 
 async function loadStudent() {
@@ -545,7 +667,9 @@ async function connect() {
     state.client
       .channel("student-cabinet")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "students" }, function (payload) {
-        if (state.student && payload.new.id === state.student.id) loadStudent();
+        if (state.student && payload.new.id === state.student.id) {
+          Promise.all([loadStudent(), loadAccessoryInventory(), loadShop()]);
+        }
       })
       .subscribe();
   } catch (error) {
@@ -573,6 +697,8 @@ function wireEvents() {
   elements.shopList.addEventListener("click", function (event) {
     const button = event.target.closest("[data-buy-shop-item]");
     if (button && !button.disabled) buyShopItem(button.dataset.buyShopItem);
+    const customButton = event.target.closest("[data-request-custom-accessory]");
+    if (customButton && !customButton.disabled) openCustomAccessoryDialog(customButton.dataset.requestCustomAccessory);
   });
   elements.accessoryEditor.addEventListener("click", function (event) {
     const button = event.target.closest("[data-equip-slot]");
@@ -584,6 +710,13 @@ function wireEvents() {
   });
   elements.changePassword.addEventListener("click", function () {
     showPasswordSetup(false);
+  });
+  elements.customAccessoryFile.addEventListener("change", previewCustomAccessoryFile);
+  elements.customAccessoryForm.addEventListener("submit", submitCustomAccessory);
+  elements.closeCustomAccessory.addEventListener("click", closeCustomAccessoryDialog);
+  elements.cancelCustomAccessory.addEventListener("click", closeCustomAccessoryDialog);
+  elements.customAccessoryDialog.addEventListener("close", function () {
+    if (state.customAccessoryItem) closeCustomAccessoryDialog();
   });
 }
 

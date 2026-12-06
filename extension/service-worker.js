@@ -40,7 +40,7 @@ async function getOrCreateConfig() {
 async function fetchHeroes() {
   const config = await getOrCreateConfig();
   const response = await fetch(
-    config.supabaseUrl + "/rest/v1/students?select=id,display_name,avatar_id,color,score,updated_at&score=gt.1&order=score.desc",
+    config.supabaseUrl + "/rest/v1/students?select=id,display_name,avatar_id,color,score,equipped_accessories,updated_at&score=gt.1&order=score.desc",
     {
       headers: {
         apikey: config.publishableKey,
@@ -49,7 +49,29 @@ async function fetchHeroes() {
     }
   );
   if (!response.ok) throw new Error("Supabase ответил с ошибкой " + response.status + ".");
-  return response.json();
+  const heroes = await response.json();
+  return heroes.map(function (hero) {
+    const equipped = hero.equipped_accessories && typeof hero.equipped_accessories === "object"
+      ? hero.equipped_accessories
+      : {};
+    const normalized = {};
+    Object.entries(equipped).forEach(function (entry) {
+      const slot = entry[0];
+      const accessory = entry[1];
+      if (!accessory || typeof accessory !== "object") return;
+      const imageUrl = String(accessory.image_url || "").trim();
+      const resolvedUrl = imageUrl.startsWith("storage:")
+        ? config.supabaseUrl + "/storage/v1/object/public/" + imageUrl.slice("storage:".length).replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")
+        : new URL(imageUrl, config.siteUrl).href;
+      normalized[slot] = {
+        ...accessory,
+        image_url: imageUrl && !/^javascript:/i.test(imageUrl) && !/^data:/i.test(imageUrl)
+          ? resolvedUrl
+          : ""
+      };
+    });
+    return { ...hero, equipped_accessories: normalized };
+  });
 }
 
 chrome.runtime.onInstalled.addListener(function () {

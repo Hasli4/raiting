@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Герои урока",
   "description": "Мини-герои из «Леса открытий» на текущей вкладке.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "action": {
     "default_title": "Герои урока",
     "default_popup": "popup.html"

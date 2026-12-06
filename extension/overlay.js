@@ -92,6 +92,36 @@
     return Math.min(1.38, 0.74 + Math.sqrt(Math.max(0, Number(score))) * 0.09);
   }
 
+  const ACCESSORY_POSITIONS = {
+    head: { x: 21, y: -2, width: 48, height: 42 },
+    face: { x: 12, y: 29, width: 66, height: 31 },
+    neck: { x: 18, y: 57, width: 54, height: 34 },
+    body: { x: 19, y: 53, width: 52, height: 37 },
+    back: { x: 0, y: 34, width: 38, height: 49 },
+    paw: { x: 52, y: 67, width: 37, height: 28 }
+  };
+
+  function getAccessoryPosition(slot, avatarId) {
+    const position = ACCESSORY_POSITIONS[slot];
+    if (slot === "neck" && (avatarId === "cat" || avatarId === "fox")) {
+      return { ...position, x: 13, y: 27, width: 64, height: 64 };
+    }
+    return position;
+  }
+
+  function equippedAccessorySvg(hero) {
+    const equipped = hero && hero.equipped_accessories && typeof hero.equipped_accessories === "object"
+      ? hero.equipped_accessories
+      : {};
+    return ["head", "face", "neck", "body", "back", "paw"].map(function (slot) {
+      const accessory = equipped[slot];
+      const imageUrl = accessory && typeof accessory === "object" ? String(accessory.image_url || "").trim() : "";
+      if (!imageUrl || /^javascript:/i.test(imageUrl) || /^data:/i.test(imageUrl)) return "";
+      const position = getAccessoryPosition(slot, hero.avatar_id);
+      return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+    }).join("");
+  }
+
   function animalSvg(hero) {
     const color = COLORS[hero.color] || COLORS.amber;
     const body = color.primary;
@@ -99,20 +129,21 @@
     const dark = color.dark;
     const open = '<svg viewBox="0 0 90 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
     const face = '<circle cx="34" cy="44" r="3" fill="#17332b"/><circle cx="56" cy="44" r="3" fill="#17332b"/><path d="M38 55 Q45 61 52 55" stroke="#17332b" stroke-width="3.2" fill="none" stroke-linecap="round"/>';
+    const accessories = equippedAccessorySvg(hero);
 
     if (hero.avatar_id === "owl") {
-      return open + '<ellipse cx="45" cy="63" rx="29" ry="31" fill="' + body + '"/><path d="M21 40 l8-23 13 14 3-14 14-1 9 24" fill="' + dark + '"/><circle cx="34" cy="45" r="13" fill="' + accent + '"/><circle cx="56" cy="45" r="13" fill="' + accent + '"/><circle cx="34" cy="45" r="4" fill="#17332b"/><circle cx="56" cy="45" r="4" fill="#17332b"/><path d="M40 52 l5 8 5-8z" fill="#f4b554"/><path d="M22 64 Q10 76 24 81 M68 64 Q80 76 66 81" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/></svg>';
+      return open + '<ellipse cx="45" cy="63" rx="29" ry="31" fill="' + body + '"/><path d="M21 40 l8-23 13 14 3-14 14-1 9 24" fill="' + dark + '"/><circle cx="34" cy="45" r="13" fill="' + accent + '"/><circle cx="56" cy="45" r="13" fill="' + accent + '"/><circle cx="34" cy="45" r="4" fill="#17332b"/><circle cx="56" cy="45" r="4" fill="#17332b"/><path d="M40 52 l5 8 5-8z" fill="#f4b554"/><path d="M22 64 Q10 76 24 81 M68 64 Q80 76 66 81" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' + accessories + '</svg>';
     }
     if (hero.avatar_id === "capybara") {
-      return open + '<ellipse cx="45" cy="65" rx="33" ry="25" fill="' + body + '"/><circle cx="31" cy="43" r="7" fill="' + dark + '"/><circle cx="59" cy="43" r="7" fill="' + dark + '"/><ellipse cx="45" cy="49" rx="25" ry="23" fill="' + body + '"/><ellipse cx="45" cy="55" rx="13" ry="9" fill="' + accent + '"/>' + face + '<path d="M24 80 v7 M65 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/></svg>';
+      return open + '<ellipse cx="45" cy="65" rx="33" ry="25" fill="' + body + '"/><circle cx="31" cy="43" r="7" fill="' + dark + '"/><circle cx="59" cy="43" r="7" fill="' + dark + '"/><ellipse cx="45" cy="49" rx="25" ry="23" fill="' + body + '"/><ellipse cx="45" cy="55" rx="13" ry="9" fill="' + accent + '"/>' + face + '<path d="M24 80 v7 M65 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + accessories + '</svg>';
     }
     if (hero.avatar_id === "cat") {
-      return open + '<path d="M19 47 l2-31 19 14 11-14 18 28v36H20z" fill="' + body + '"/><path d="M24 24 l3 15 9-8 M62 24 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="56" rx="24" ry="20" fill="' + body + '"/>' + face + '<path d="M22 55 h14 M54 55 h14 M21 61 h14 M55 61 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/><path d="M28 76 Q17 87 8 81" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/></svg>';
+      return open + '<path d="M19 47 l2-31 19 14 11-14 18 28v36H20z" fill="' + body + '"/><path d="M24 24 l3 15 9-8 M62 24 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="56" rx="24" ry="20" fill="' + body + '"/>' + face + '<path d="M22 55 h14 M54 55 h14 M21 61 h14 M55 61 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/><path d="M28 76 Q17 87 8 81" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/>' + accessories + '</svg>';
     }
     if (hero.avatar_id === "panda") {
-      return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="62" rx="31" ry="31" fill="' + body + '"/><ellipse cx="45" cy="49" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="43" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="43" rx="9" ry="11" fill="#273d39"/><circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/><ellipse cx="45" cy="53" rx="5" ry="3" fill="#273d39"/><path d="M38 59 Q45 65 52 59" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+      return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="62" rx="31" ry="31" fill="' + body + '"/><ellipse cx="45" cy="49" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="43" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="43" rx="9" ry="11" fill="#273d39"/><circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/><ellipse cx="45" cy="53" rx="5" ry="3" fill="#273d39"/><path d="M38 59 Q45 65 52 59" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/>' + accessories + '</svg>';
     }
-    return open + '<path d="M24 47 l5-31 16 16 16-16 5 31v33H24z" fill="' + body + '"/><path d="M31 26 l3 14 8-8 M59 26 l-3 14-8-8" fill="' + accent + '"/><ellipse cx="45" cy="58" rx="24" ry="22" fill="' + body + '"/>' + face + '<ellipse cx="45" cy="52" rx="4" ry="3" fill="' + dark + '"/><path d="M25 65 Q8 71 10 89 Q22 92 28 79" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/><path d="M29 80 v7 M61 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/></svg>';
+    return open + '<path d="M24 47 l5-31 16 16 16-16 5 31v33H24z" fill="' + body + '"/><path d="M31 26 l3 14 8-8 M59 26 l-3 14-8-8" fill="' + accent + '"/><ellipse cx="45" cy="58" rx="24" ry="22" fill="' + body + '"/>' + face + '<ellipse cx="45" cy="52" rx="4" ry="3" fill="' + dark + '"/><path d="M25 65 Q8 71 10 89 Q22 92 28 79" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/><path d="M29 80 v7 M61 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + accessories + '</svg>';
   }
 
   async function installStyle(shadow) {
