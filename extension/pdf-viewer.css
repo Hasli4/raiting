@@ -7,7 +7,7 @@
 * { box-sizing: border-box; }
 html, body { width: 100%; min-width: 320px; height: 100%; margin: 0; }
 body { overflow: hidden; }
-button { font: inherit; }
+button, select { font: inherit; }
 
 .pdf-app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
 .toolbar {
@@ -41,6 +41,8 @@ button { font: inherit; }
 .brand small { margin-top: 1px; color: #64756e; font-size: 10px; font-weight: 700; }
 
 .toolbar__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.size-control { display: flex; align-items: center; gap: 7px; color: #496258; font-size: 11px; font-weight: 900; white-space: nowrap; }
+.size-control select { min-height: 37px; border: 1px solid #cbdac7; border-radius: 10px; padding: 0 8px; color: #173d33; background: #fff; font-size: 12px; font-weight: 800; }
 .button {
   min-height: 37px;
   border: 0;
@@ -83,6 +85,7 @@ button { font: inherit; }
   .toolbar { align-items: flex-start; padding: 10px 12px; }
   .toolbar__actions { gap: 5px; }
   .button { min-height: 34px; padding: 0 9px; font-size: 11px; }
+  .size-control { display: none; }
   .brand small { display: none; }
   #toggleFullscreen { display: none; }
   .document__empty { padding-right: 19px; padding-left: 19px; }

@@ -1,5 +1,10 @@
 :host {
   all: initial;
+  --cw-size: 1;
+  --cw-overlay-height: 172px;
+  --cw-ground-height: 50px;
+  --cw-status-bottom: 13px;
+  --cw-hero-bottom: 26px;
 }
 
 .cw-overlay {
@@ -8,7 +13,7 @@
   right: 0;
   bottom: 0;
   left: 0;
-  height: 172px;
+  height: var(--cw-overlay-height);
   pointer-events: none;
   overflow: hidden;
   color: #173d33;
@@ -22,7 +27,7 @@
   right: 0;
   bottom: 0;
   left: 0;
-  height: 50px;
+  height: var(--cw-ground-height);
   content: "";
   opacity: .52;
   background:
@@ -36,7 +41,7 @@
 .cw-status {
   position: absolute;
   z-index: 3;
-  bottom: 13px;
+  bottom: var(--cw-status-bottom);
   left: 50%;
   display: none;
   padding: 6px 10px;
@@ -54,9 +59,10 @@
   --hero-scale: 1;
   position: absolute;
   z-index: 2;
-  bottom: 26px;
+  bottom: var(--cw-hero-bottom);
   width: 74px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--cw-size));
+  transform-origin: center bottom;
   transition: left 4.2s cubic-bezier(.35, .04, .28, 1);
 }
 

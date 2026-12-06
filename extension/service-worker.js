@@ -89,6 +89,7 @@ function getCoursePdfUrl(value) {
 async function openPdfViewer(pdfUrl) {
   try {
     const viewerUrl = new URL(chrome.runtime.getURL("pdf-viewer.html"));
+    viewerUrl.searchParams.set("viewer", crypto.randomUUID());
     if (pdfUrl) viewerUrl.searchParams.set("file", pdfUrl);
     await chrome.tabs.create({ url: viewerUrl.href });
     return { ok: true };

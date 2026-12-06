@@ -21,6 +21,14 @@
           <input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden />
           <button class="button button--primary" id="choosePdf" type="button">Выбрать PDF</button>
           <button class="button" id="toggleHeroes" type="button" aria-pressed="true">Скрыть героев</button>
+          <label class="size-control" for="heroSize">
+            <span>Размер героев</span>
+            <select id="heroSize">
+              <option value="small">Маленькие</option>
+              <option value="normal">Обычные</option>
+              <option value="large">Крупные</option>
+            </select>
+          </label>
           <button class="button" id="toggleFullscreen" type="button" aria-pressed="false">Во весь экран</button>
         </div>
       </header>

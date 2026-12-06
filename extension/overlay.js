@@ -20,6 +20,12 @@
     { min: 50, name: "Легенда" }
   ];
 
+  const HERO_SIZES = {
+    small: 0.72,
+    normal: 1,
+    large: 1.18
+  };
+
   const state = {
     root: null,
     stage: null,
@@ -30,8 +36,40 @@
     started: false,
     pollTimer: null,
     moveTimer: null,
-    firstLoad: true
+    firstLoad: true,
+    visible: true,
+    heroSize: "normal"
   };
+
+  function normalizeHeroSize(value) {
+    return Object.prototype.hasOwnProperty.call(HERO_SIZES, value) ? value : "normal";
+  }
+
+  function applyVisibility() {
+    if (!state.root) return;
+    state.root.style.display = state.visible ? "block" : "none";
+    state.root.setAttribute("aria-hidden", String(!state.visible));
+  }
+
+  function applyHeroSize(value) {
+    state.heroSize = normalizeHeroSize(value);
+    if (!state.root) return;
+    const scale = HERO_SIZES[state.heroSize];
+    state.root.style.setProperty("--cw-size", String(scale));
+    state.root.style.setProperty("--cw-overlay-height", Math.round(172 * scale) + "px");
+    state.root.style.setProperty("--cw-ground-height", Math.round(50 * scale) + "px");
+    state.root.style.setProperty("--cw-status-bottom", Math.round(13 * scale) + "px");
+    state.root.style.setProperty("--cw-hero-bottom", Math.round(26 * scale) + "px");
+  }
+
+  async function loadHeroSizePreference() {
+    try {
+      const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
+      applyHeroSize(stored.classWorldOverlayPreferences?.heroSize);
+    } catch (error) {
+      applyHeroSize("normal");
+    }
+  }
 
   function escapeHtml(value) {
     return String(value)
@@ -100,6 +138,8 @@
     state.root = root;
     state.stage = stage;
     state.status = status;
+    applyHeroSize(state.heroSize);
+    applyVisibility();
     await installStyle(shadow);
   }
 
@@ -199,8 +239,10 @@
   }
 
   async function show() {
+    state.visible = true;
     await mount();
-    state.root.hidden = false;
+    if (!state.visible) return;
+    applyVisibility();
     await refresh();
     if (!state.started) {
       state.started = true;
@@ -210,15 +252,22 @@
   }
 
   function hide() {
-    if (state.root) state.root.hidden = true;
+    state.visible = false;
+    applyVisibility();
   }
 
   chrome.runtime.onMessage.addListener(function (message) {
     if (message.type === "show-overlay") show();
     if (message.type === "hide-overlay") hide();
+    if (message.type === "set-overlay-size") applyHeroSize(message.heroSize);
   });
 
-  window.__classWorldOverlay = { show: show, hide: hide };
-  show();
+  chrome.storage.onChanged.addListener(function (changes, areaName) {
+    if (areaName !== "local" || !changes.classWorldOverlayPreferences) return;
+    applyHeroSize(changes.classWorldOverlayPreferences.newValue?.heroSize);
+  });
+
+  window.__classWorldOverlay = { show: show, hide: hide, setHeroSize: applyHeroSize };
+  loadHeroSizePreference().finally(show);
 })();
 

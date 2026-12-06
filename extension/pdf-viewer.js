@@ -5,11 +5,14 @@ const elements = {
   embed: document.querySelector("#pdfEmbed"),
   empty: document.querySelector("#emptyState"),
   toggleHeroes: document.querySelector("#toggleHeroes"),
+  heroSize: document.querySelector("#heroSize"),
   toggleFullscreen: document.querySelector("#toggleFullscreen")
 };
 
-const state = { objectUrl: null, heroesVisible: true };
+const HERO_SIZE_IDS = new Set(["small", "normal", "large"]);
+const state = { objectUrl: null, heroesVisible: true, heroSize: "normal" };
 const suppliedPdfUrl = new URLSearchParams(location.search).get("file");
+const viewerId = new URLSearchParams(location.search).get("viewer");
 
 function fileNameFromUrl(value) {
   const url = new URL(value);
@@ -93,6 +96,50 @@ function setHeroesVisible(visible) {
   elements.toggleHeroes.setAttribute("aria-pressed", String(visible));
 }
 
+async function persistHeroesVisible() {
+  if (!viewerId) return;
+  const stored = await chrome.storage.session.get(["classWorldPdfViewerControls"]);
+  await chrome.storage.session.set({
+    classWorldPdfViewerControls: {
+      ...(stored.classWorldPdfViewerControls || {}),
+      [viewerId]: { visible: state.heroesVisible, changedAt: Date.now() }
+    }
+  });
+}
+
+async function loadHeroesVisible() {
+  if (!viewerId) return;
+  const stored = await chrome.storage.session.get(["classWorldPdfViewerControls"]);
+  const visible = stored.classWorldPdfViewerControls?.[viewerId]?.visible;
+  if (typeof visible === "boolean") setHeroesVisible(visible);
+}
+
+function normalizeHeroSize(value) {
+  return HERO_SIZE_IDS.has(value) ? value : "normal";
+}
+
+function applyHeroSize(value) {
+  state.heroSize = normalizeHeroSize(value);
+  elements.heroSize.value = state.heroSize;
+  window.__classWorldOverlay?.setHeroSize(state.heroSize);
+}
+
+async function saveHeroSize(value) {
+  applyHeroSize(value);
+  const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
+  await chrome.storage.local.set({
+    classWorldOverlayPreferences: {
+      ...(stored.classWorldOverlayPreferences || {}),
+      heroSize: state.heroSize
+    }
+  });
+}
+
+async function loadHeroSize() {
+  const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
+  applyHeroSize(stored.classWorldOverlayPreferences?.heroSize);
+}
+
 async function toggleFullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -115,12 +162,29 @@ elements.file.addEventListener("change", function () {
 });
 elements.toggleHeroes.addEventListener("click", function () {
   setHeroesVisible(!state.heroesVisible);
+  persistHeroesVisible();
+});
+elements.heroSize.addEventListener("change", function () {
+  saveHeroSize(elements.heroSize.value).catch(function () {
+    applyHeroSize("normal");
+  });
 });
 elements.toggleFullscreen.addEventListener("click", toggleFullscreen);
 document.addEventListener("fullscreenchange", updateFullscreenButton);
+chrome.storage.onChanged.addListener(function (changes, areaName) {
+  if (areaName === "local" && changes.classWorldOverlayPreferences) {
+    applyHeroSize(changes.classWorldOverlayPreferences.newValue?.heroSize);
+  }
+  if (areaName === "session" && changes.classWorldPdfViewerControls && viewerId) {
+    const visible = changes.classWorldPdfViewerControls.newValue?.[viewerId]?.visible;
+    if (typeof visible === "boolean") setHeroesVisible(visible);
+  }
+});
 window.addEventListener("beforeunload", function () {
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
 });
 
 checkFileSchemeAccess();
+loadHeroSize();
+loadHeroesVisible();
 if (suppliedPdfUrl) loadLocalPdfFromUrl(suppliedPdfUrl);

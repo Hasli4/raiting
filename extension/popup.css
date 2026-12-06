@@ -6,7 +6,7 @@
 
 * { box-sizing: border-box; }
 body { width: 310px; margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 
 .popup { padding: 17px; }
 .popup__header { display: flex; align-items: center; gap: 10px; }
@@ -54,6 +54,8 @@ button, input { font: inherit; }
 .button--soft { background: #e7f1e1; }
 .button--pdf { color: #fff; background: #32698f; }
 .tip { margin: 2px 1px 7px; color: #6d7c76; font-size: 10px; font-weight: 700; line-height: 1.4; }
+.size-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 1px 0 0; padding: 8px 10px; border-radius: 10px; color: #496258; background: #f1f7ed; font-size: 11px; font-weight: 900; }
+.size-control select { min-height: 29px; border: 1px solid #cbdac7; border-radius: 7px; padding: 0 6px; color: #173d33; background: #fff; font-size: 11px; font-weight: 800; }
 
 .settings { margin-top: 7px; border-top: 1px solid rgba(23, 61, 51, .12); }
 .settings > summary { padding: 13px 0 6px; cursor: pointer; font-size: 11px; font-weight: 900; }

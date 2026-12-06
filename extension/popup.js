@@ -1,4 +1,5 @@
 const DEFAULT_SITE_URL = "https://hasli4.github.io/raiting/";
+const HERO_SIZE_IDS = new Set(["small", "normal", "large"]);
 
 const elements = {
   status: document.querySelector("#status"),
@@ -11,7 +12,8 @@ const elements = {
   saveManual: document.querySelector("#saveManual"),
   openPdfViewer: document.querySelector("#openPdfViewer"),
   showOverlay: document.querySelector("#showOverlay"),
-  hideOverlay: document.querySelector("#hideOverlay")
+  hideOverlay: document.querySelector("#hideOverlay"),
+  heroSize: document.querySelector("#heroSize")
 };
 
 function normalizeSiteUrl(value) {
@@ -31,6 +33,27 @@ async function getConfig() {
 
 async function saveConfig(config) {
   await chrome.storage.local.set({ classWorldConfig: config });
+}
+
+async function getHeroSize() {
+  const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
+  const heroSize = stored.classWorldOverlayPreferences?.heroSize;
+  return HERO_SIZE_IDS.has(heroSize) ? heroSize : "normal";
+}
+
+async function saveHeroSize(value) {
+  const heroSize = HERO_SIZE_IDS.has(value) ? value : "normal";
+  const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
+  await chrome.storage.local.set({
+    classWorldOverlayPreferences: {
+      ...(stored.classWorldOverlayPreferences || {}),
+      heroSize: heroSize
+    }
+  });
+  const tab = await getActiveTab().catch(function () { return null; });
+  if (tab?.id) {
+    await chrome.tabs.sendMessage(tab.id, { type: "set-overlay-size", heroSize: heroSize }).catch(function () {});
+  }
 }
 
 async function setupFromSite() {
@@ -73,8 +96,36 @@ async function getActiveTab() {
   return tab;
 }
 
+function getPdfViewerId(tab) {
+  try {
+    const tabUrl = new URL(tab?.url || "");
+    const viewerUrl = new URL(chrome.runtime.getURL("pdf-viewer.html"));
+    if (tabUrl.origin !== viewerUrl.origin || tabUrl.pathname !== viewerUrl.pathname) return null;
+    return tabUrl.searchParams.get("viewer");
+  } catch (error) {
+    return null;
+  }
+}
+
+async function setPdfViewerVisibility(tab, visible) {
+  const viewerId = getPdfViewerId(tab);
+  if (!viewerId) return false;
+  const stored = await chrome.storage.session.get(["classWorldPdfViewerControls"]);
+  await chrome.storage.session.set({
+    classWorldPdfViewerControls: {
+      ...(stored.classWorldPdfViewerControls || {}),
+      [viewerId]: { visible: Boolean(visible), changedAt: Date.now() }
+    }
+  });
+  return true;
+}
+
 async function showHeroes() {
   const tab = await getActiveTab();
+  if (await setPdfViewerVisibility(tab, true)) {
+    setStatus("Герои показываются в PDF.");
+    return;
+  }
   if (!tab?.id || !/^(https?|file):/i.test(tab.url || "")) {
     setStatus("Откройте веб- или локальную HTML-страницу.", true);
     return;
@@ -94,6 +145,10 @@ async function showHeroes() {
 async function hideHeroes() {
   const tab = await getActiveTab();
   if (!tab?.id) return;
+  if (await setPdfViewerVisibility(tab, false)) {
+    setStatus("Герои скрыты в PDF.");
+    return;
+  }
   await chrome.tabs.sendMessage(tab.id, { type: "hide-overlay" }).catch(function () {});
   setStatus("Герои скрыты на этой вкладке.");
 }
@@ -108,6 +163,7 @@ async function updateView() {
   elements.siteUrl.value = config?.siteUrl || DEFAULT_SITE_URL;
   elements.supabaseUrl.value = config?.supabaseUrl || "";
   elements.publishableKey.value = config?.publishableKey || "";
+  elements.heroSize.value = await getHeroSize();
   elements.actions.hidden = !config;
   if (config) {
     setStatus("Рейтинг подключён. Можно открыть героев на вкладке.");
@@ -126,6 +182,11 @@ elements.saveManual.addEventListener("click", saveManualConfig);
 elements.openPdfViewer.addEventListener("click", openPdfViewer);
 elements.showOverlay.addEventListener("click", showHeroes);
 elements.hideOverlay.addEventListener("click", hideHeroes);
+elements.heroSize.addEventListener("change", function () {
+  saveHeroSize(elements.heroSize.value).catch(function () {
+    setStatus("Не удалось сохранить размер героев.", true);
+  });
+});
 
 updateView();
 
