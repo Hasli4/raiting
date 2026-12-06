@@ -81,6 +81,9 @@ const elements = {
   shopAttachmentSlot: document.querySelector("#shopAttachmentSlot"),
   shopLimit: document.querySelector("#shopLimit"),
   shopImageUrl: document.querySelector("#shopImageUrl"),
+  shopImageHelp: document.querySelector("#shopImageHelp"),
+  shopImagePreview: document.querySelector("#shopImagePreview"),
+  shopImagePreviewImage: document.querySelector("#shopImagePreviewImage"),
   shopDescription: document.querySelector("#shopDescription"),
   shopRequiresTeacher: document.querySelector("#shopRequiresTeacher"),
   shopIsActive: document.querySelector("#shopIsActive"),
@@ -233,11 +236,17 @@ function resetShopEditor() {
   elements.shopIsActive.checked = true;
   setMessage(elements.shopMessage, "");
   syncShopFormCategory();
+  updateShopImagePreview();
 }
 
 function syncShopFormCategory() {
   const category = elements.shopCategory.value;
   const slot = elements.shopAttachmentSlot;
+  const isAccessory = category === "pet_accessory";
+  elements.shopImageUrl.required = isAccessory;
+  elements.shopImageHelp.textContent = isAccessory
+    ? "для аксессуара обязательна; лучше PNG или SVG с прозрачным фоном"
+    : "необязательно; подойдёт URL или путь к картинке сайта";
   if (category === "teacher_bonus") {
     slot.value = "none";
     slot.disabled = true;
@@ -249,6 +258,13 @@ function syncShopFormCategory() {
     slot.disabled = false;
     if (!Object.prototype.hasOwnProperty.call(ATTACHMENT_SLOTS, slot.value) || ["home", "none"].includes(slot.value)) slot.value = "head";
   }
+}
+
+function updateShopImagePreview() {
+  const source = elements.shopImageUrl.value.trim();
+  const safeSource = source && !/^javascript:/i.test(source) && !/^data:/i.test(source) ? source : "";
+  elements.shopImagePreview.hidden = !safeSource;
+  if (safeSource) elements.shopImagePreviewImage.src = safeSource;
 }
 
 function renderShopItems() {
@@ -376,6 +392,7 @@ function editShopItem(item) {
   elements.shopIsActive.checked = Boolean(item.is_active);
   syncShopFormCategory();
   elements.shopAttachmentSlot.value = item.attachment_slot;
+  updateShopImagePreview();
   setMessage(elements.shopMessage, "");
   elements.shopItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -386,12 +403,17 @@ async function saveShopItem(event) {
   const price = Number(elements.shopPrice.value);
   const limitText = elements.shopLimit.value.trim();
   const limit = limitText === "" ? null : Number(limitText);
+  const isAccessory = elements.shopCategory.value === "pet_accessory";
   if (!Number.isInteger(price) || price < 1 || price > 10000) {
     setMessage(elements.shopMessage, "Цена: целое число от 1 до 10 000.");
     return;
   }
   if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 100)) {
     setMessage(elements.shopMessage, "Лимит: целое число от 1 до 100 или пустое поле.");
+    return;
+  }
+  if (isAccessory && !elements.shopImageUrl.value.trim()) {
+    setMessage(elements.shopMessage, "Для аксессуара нужна отдельная картинка.");
     return;
   }
   const result = await state.client.rpc("admin_save_shop_item", {
@@ -608,6 +630,7 @@ function wireEvents() {
     if (button && row) reviewPurchase(row.dataset.purchaseId, button.dataset.reviewPurchase);
   });
   elements.shopCategory.addEventListener("change", syncShopFormCategory);
+  elements.shopImageUrl.addEventListener("input", updateShopImagePreview);
   elements.shopItemForm.addEventListener("submit", saveShopItem);
   elements.resetShopItem.addEventListener("click", resetShopEditor);
   elements.refreshShop.addEventListener("click", loadShopItems);

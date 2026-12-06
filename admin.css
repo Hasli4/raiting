@@ -94,6 +94,8 @@
 .shop-editor textarea { width: 100%; resize: vertical; border: 1px solid #c8d8c8; border-radius: 11px; padding: 10px 12px; outline: none; color: var(--ink); background: #fff; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.4; }
 .shop-editor textarea:focus { border-color: #57946d; box-shadow: 0 0 0 3px rgba(115, 174, 120, .18); }
 .shop-editor__checks { display: flex; flex-wrap: wrap; gap: 15px; margin: 16px 0; }
+.shop-image-preview { display: flex; align-items: center; gap: 11px; min-height: 58px; grid-column: 1 / -1; padding: 8px 11px; border: 1px dashed #b8cdb4; border-radius: 12px; color: var(--muted); background: #f7fbf2; font-size: 11px; font-weight: 900; }
+.shop-image-preview img { width: 46px; height: 46px; object-fit: contain; border-radius: 10px; background: #edf6e7; }
 
 .purchase-list, .shop-admin-list { overflow: hidden; border: 1px solid var(--line); border-radius: 17px; background: #fffefa; }
 .purchase-item, .shop-admin-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 15px 16px; border-top: 1px solid var(--line); }

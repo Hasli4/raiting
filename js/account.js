@@ -38,6 +38,16 @@ const ATTACHMENT_SLOT_LABELS = {
   home: "в доме"
 };
 
+const ACCESSORY_SLOTS = ["head", "face", "neck", "body", "back", "paw"];
+const ACCESSORY_POSITIONS = {
+  head: { x: 21, y: -2, width: 48, height: 42 },
+  face: { x: 12, y: 29, width: 66, height: 31 },
+  neck: { x: 18, y: 57, width: 54, height: 34 },
+  body: { x: 19, y: 53, width: 52, height: 37 },
+  back: { x: 0, y: 34, width: 38, height: 49 },
+  paw: { x: 52, y: 67, width: 37, height: 28 }
+};
+
 const config = window.CLASS_WORLD_CONFIG || {};
 const elements = {
   classTitle: document.querySelector("#classTitle"),
@@ -63,6 +73,8 @@ const elements = {
   colorChoices: document.querySelector("#colorChoices"),
   characterForm: document.querySelector("#characterForm"),
   characterMessage: document.querySelector("#characterMessage"),
+  accessoryEditor: document.querySelector("#accessoryEditor"),
+  accessoryMessage: document.querySelector("#accessoryMessage"),
   studentScore: document.querySelector("#studentScore"),
   progressText: document.querySelector("#progressText"),
   progressPercent: document.querySelector("#progressPercent"),
@@ -80,7 +92,10 @@ const state = {
   selectedAvatar: "fox",
   selectedColor: "amber",
   needsPasswordSetup: false,
-  shopItems: []
+  shopItems: [],
+  accessoryItems: [],
+  equippedAccessories: {},
+  equippingSlot: ""
 };
 
 function escapeHtml(value) {
@@ -90,6 +105,25 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function getAccessoryImageUrl(accessory) {
+  const source = accessory && typeof accessory === "object" ? String(accessory.image_url || "").trim() : "";
+  if (!source || /^javascript:/i.test(source) || /^data:/i.test(source)) return "";
+  return source;
+}
+
+function equippedAccessorySvg(student) {
+  const accessories = student && student.equipped_accessories && typeof student.equipped_accessories === "object"
+    ? student.equipped_accessories
+    : {};
+  return ACCESSORY_SLOTS.map(function (slot) {
+    const accessory = accessories[slot];
+    const imageUrl = getAccessoryImageUrl(accessory);
+    if (!imageUrl) return "";
+    const position = ACCESSORY_POSITIONS[slot];
+    return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+  }).join("");
 }
 
 function scoreWord(score) {
@@ -120,21 +154,22 @@ function animalSvg(student) {
     : level.title === "Мастер"
       ? '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#ffe16c" stroke-width="4" stroke-linecap="round"/>'
       : "";
+  const accessories = equippedAccessorySvg(student);
   const open = '<svg viewBox="0 0 90 100" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
 
   if (student.avatar_id === "owl") {
-    return open + '<ellipse cx="45" cy="61" rx="29" ry="33" fill="' + body + '"/><path d="M21 37 l8-22 13 14 3-14 14-1 9 23" fill="' + dark + '"/><circle cx="34" cy="43" r="13" fill="' + accent + '"/><circle cx="56" cy="43" r="13" fill="' + accent + '"/><circle cx="34" cy="43" r="4.5" fill="#17332b"/><circle cx="56" cy="43" r="4.5" fill="#17332b"/><path d="M40 50 l5 8 5-8z" fill="#f4b554"/><path d="M22 62 Q10 76 24 80 M68 62 Q80 76 66 80" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' + crown + '</svg>';
+    return open + '<ellipse cx="45" cy="61" rx="29" ry="33" fill="' + body + '"/><path d="M21 37 l8-22 13 14 3-14 14-1 9 23" fill="' + dark + '"/><circle cx="34" cy="43" r="13" fill="' + accent + '"/><circle cx="56" cy="43" r="13" fill="' + accent + '"/><circle cx="34" cy="43" r="4.5" fill="#17332b"/><circle cx="56" cy="43" r="4.5" fill="#17332b"/><path d="M40 50 l5 8 5-8z" fill="#f4b554"/><path d="M22 62 Q10 76 24 80 M68 62 Q80 76 66 80" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
   if (student.avatar_id === "capybara") {
-    return open + '<ellipse cx="45" cy="65" rx="33" ry="25" fill="' + body + '"/><circle cx="31" cy="43" r="7" fill="' + dark + '"/><circle cx="59" cy="43" r="7" fill="' + dark + '"/><ellipse cx="45" cy="48" rx="25" ry="23" fill="' + body + '"/><ellipse cx="45" cy="54" rx="13" ry="9" fill="' + accent + '"/>' + face + '<path d="M24 80 v7 M65 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + '</svg>';
+    return open + '<ellipse cx="45" cy="65" rx="33" ry="25" fill="' + body + '"/><circle cx="31" cy="43" r="7" fill="' + dark + '"/><circle cx="59" cy="43" r="7" fill="' + dark + '"/><ellipse cx="45" cy="48" rx="25" ry="23" fill="' + body + '"/><ellipse cx="45" cy="54" rx="13" ry="9" fill="' + accent + '"/>' + face + '<path d="M24 80 v7 M65 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
   if (student.avatar_id === "cat") {
-    return open + '<path d="M19 46 l2-31 19 14 11-14 18 28v36H20z" fill="' + body + '"/><path d="M24 23 l3 15 9-8 M62 23 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="55" rx="24" ry="20" fill="' + body + '"/>' + face + '<path d="M22 54 h14 M54 54 h14 M21 60 h14 M55 60 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/><path d="M28 75 Q17 86 8 80" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + '</svg>';
+    return open + '<path d="M19 46 l2-31 19 14 11-14 18 28v36H20z" fill="' + body + '"/><path d="M24 23 l3 15 9-8 M62 23 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="55" rx="24" ry="20" fill="' + body + '"/>' + face + '<path d="M22 54 h14 M54 54 h14 M21 60 h14 M55 60 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/><path d="M28 75 Q17 86 8 80" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
   if (student.avatar_id === "panda") {
-    return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="61" rx="31" ry="32" fill="' + body + '"/><ellipse cx="45" cy="48" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="42" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="42" rx="9" ry="11" fill="#273d39"/><circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/><ellipse cx="45" cy="52" rx="5" ry="3" fill="#273d39"/><path d="M38 58 Q45 64 52 58" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 65 Q8 72 17 82 M72 65 Q82 72 73 82" stroke="#273d39" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + '</svg>';
+    return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="61" rx="31" ry="32" fill="' + body + '"/><ellipse cx="45" cy="48" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="42" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="42" rx="9" ry="11" fill="#273d39"/><circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/><ellipse cx="45" cy="52" rx="5" ry="3" fill="#273d39"/><path d="M38 58 Q45 64 52 58" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 65 Q8 72 17 82 M72 65 Q82 72 73 82" stroke="#273d39" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
-  return open + '<path d="M24 46 l5-31 16 16 16-16 5 31v33H24z" fill="' + body + '"/><path d="M31 25 l3 15 9-8 M59 25 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="57" rx="24" ry="22" fill="' + body + '"/>' + face + '<ellipse cx="45" cy="51" rx="4" ry="3" fill="' + dark + '"/><path d="M25 64 Q8 70 10 88 Q22 91 28 78" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/><path d="M29 79 v8 M61 79 v8" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + '</svg>';
+  return open + '<path d="M24 46 l5-31 16 16 16-16 5 31v33H24z" fill="' + body + '"/><path d="M31 25 l3 15 9-8 M59 25 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="57" rx="24" ry="22" fill="' + body + '"/>' + face + '<ellipse cx="45" cy="51" rx="4" ry="3" fill="' + dark + '"/><path d="M25 64 Q8 70 10 88 Q22 91 28 78" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/><path d="M29 79 v8 M61 79 v8" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + accessories + '</svg>';
 }
 
 function setMessage(element, message, success) {
@@ -197,7 +232,12 @@ function renderStudent() {
   const nextScore = nextLevel ? nextLevel.min : level.min + 1;
   const progress = nextLevel ? Math.min(100, Math.round(((score - level.min) / (nextScore - level.min)) * 100)) : 100;
   const remaining = nextLevel ? Math.max(0, nextScore - score) : 0;
-  const preview = { avatar_id: state.selectedAvatar, color: state.selectedColor, score: score };
+  const preview = {
+    avatar_id: state.selectedAvatar,
+    color: state.selectedColor,
+    score: score,
+    equipped_accessories: state.equippedAccessories
+  };
 
   elements.studentName.textContent = student.display_name;
   elements.characterLevel.textContent = level.title;
@@ -211,6 +251,79 @@ function renderStudent() {
     : "Максимальный уровень уже открыт — легенда леса!";
   elements.walletBalance.textContent = String(Number(student.wallet_balance || 0));
   renderChoices();
+}
+
+function renderAccessoryEditor() {
+  const items = state.accessoryItems;
+  if (!items.length) {
+    elements.accessoryEditor.innerHTML = '<p class="accessory-editor__empty">Пока нет купленных аксессуаров. Они появятся здесь после покупки в лавке.</p>';
+    return;
+  }
+
+  const sections = ACCESSORY_SLOTS.map(function (slot) {
+    const slotItems = items.filter(function (item) { return item.attachment_slot === slot; });
+    if (!slotItems.length) return "";
+    const isBusy = state.equippingSlot === slot;
+    const cards = [
+      '<button class="accessory-choice' + (!slotItems.some(function (item) { return item.equipped; }) ? ' is-selected' : '') + '" type="button" data-equip-slot="' + slot + '" data-equip-item=""' + (isBusy ? ' disabled' : '') + '>' +
+        '<span class="accessory-choice__empty" aria-hidden="true">×</span><span><strong>Без аксессуара</strong><small>Освободить это место</small></span></button>'
+    ].concat(slotItems.map(function (item) {
+      const imageUrl = getAccessoryImageUrl(item);
+      const visual = imageUrl
+        ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
+        : '<span aria-hidden="true">✦</span>';
+      return '<button class="accessory-choice' + (item.equipped ? ' is-selected' : '') + '" type="button" data-equip-slot="' + slot + '" data-equip-item="' + item.item_id + '" aria-pressed="' + String(Boolean(item.equipped)) + '"' + (isBusy ? ' disabled' : '') + '>' +
+        '<span class="accessory-choice__visual">' + visual + '</span><span><strong>' + escapeHtml(item.title) + '</strong><small>' + (item.equipped ? 'Надет сейчас' : 'Надеть на героя') + '</small></span></button>';
+    })).join("");
+    return '<section class="accessory-slot"><div class="accessory-slot__heading"><h3>' + escapeHtml(ATTACHMENT_SLOT_LABELS[slot] || slot) + '</h3><span>' + slotItems.length + ' предмет' + (slotItems.length === 1 ? '' : slotItems.length < 5 ? 'а' : 'ов') + '</span></div><div class="accessory-slot__choices">' + cards + '</div></section>';
+  }).join("");
+  elements.accessoryEditor.innerHTML = sections;
+}
+
+function syncEquippedAccessories(items) {
+  const equipped = {};
+  items.forEach(function (item) {
+    if (!item.equipped) return;
+    equipped[item.attachment_slot] = {
+      item_id: item.item_id,
+      title: item.title,
+      image_url: item.image_url || ""
+    };
+  });
+  state.equippedAccessories = equipped;
+}
+
+async function loadAccessoryInventory() {
+  const result = await state.client.rpc("student_accessory_inventory");
+  if (result.error) {
+    console.error("Не удалось загрузить аксессуары:", result.error);
+    setMessage(elements.accessoryMessage, "Не удалось загрузить аксессуары: " + result.error.message + " Отправь это сообщение преподавателю.");
+    return;
+  }
+  state.accessoryItems = result.data || [];
+  syncEquippedAccessories(state.accessoryItems);
+  renderAccessoryEditor();
+  renderStudent();
+}
+
+async function equipAccessory(slot, itemId) {
+  if (state.equippingSlot || !ACCESSORY_SLOTS.includes(slot)) return;
+  state.equippingSlot = slot;
+  setMessage(elements.accessoryMessage, "Сохраняю выбор…", true);
+  renderAccessoryEditor();
+  const result = await state.client.rpc("student_equip_accessory", {
+    p_attachment_slot: slot,
+    p_item_id: itemId || null
+  });
+  state.equippingSlot = "";
+  if (result.error) {
+    console.error("Не удалось надеть аксессуар:", result.error);
+    setMessage(elements.accessoryMessage, "Не удалось изменить аксессуар: " + result.error.message + " Отправь это сообщение преподавателю.");
+    renderAccessoryEditor();
+    return;
+  }
+  await loadAccessoryInventory();
+  setMessage(elements.accessoryMessage, itemId ? "Аксессуар надет на героя." : "Место на герое освобождено.", true);
 }
 
 function renderShop(items) {
@@ -285,8 +398,7 @@ async function buyShopItem(itemId) {
 
   const purchase = result.data && result.data[0];
   if (purchase) state.student.wallet_balance = Number(purchase.wallet_balance);
-  renderStudent();
-  await loadShop();
+  await Promise.all([loadShop(), loadAccessoryInventory()]);
   setMessage(
     elements.shopMessage,
     purchase?.status === "requested"
@@ -334,7 +446,7 @@ async function routeSession() {
     elements.cabinetView.hidden = false;
     elements.changePassword.hidden = false;
     elements.signOut.hidden = false;
-    await loadShop();
+    await Promise.all([loadShop(), loadAccessoryInventory()]);
   } catch (error) {
     await state.client.auth.signOut({ scope: "local" });
     showAuth(error.message || "Не удалось открыть личный кабинет.");
@@ -461,6 +573,10 @@ function wireEvents() {
   elements.shopList.addEventListener("click", function (event) {
     const button = event.target.closest("[data-buy-shop-item]");
     if (button && !button.disabled) buyShopItem(button.dataset.buyShopItem);
+  });
+  elements.accessoryEditor.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-equip-slot]");
+    if (button && !button.disabled) equipAccessory(button.dataset.equipSlot, button.dataset.equipItem || null);
   });
   elements.signOut.addEventListener("click", async function () {
     await state.client.auth.signOut({ scope: "local" });

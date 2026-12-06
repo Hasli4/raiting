@@ -162,9 +162,13 @@
                   <input id="shopLimit" type="number" min="1" max="100" value="1" inputmode="numeric" />
                 </label>
                 <label class="shop-editor__wide">
-                  Ссылка на картинку <small>необязательно; подойдёт URL или путь к картинке сайта</small>
-                  <input id="shopImageUrl" type="text" maxlength="1000" placeholder="https://…/hat.png или assets/hat.png" />
+                  Ссылка на картинку <small id="shopImageHelp">для аксессуара обязательна; лучше PNG или SVG с прозрачным фоном</small>
+                  <input id="shopImageUrl" type="text" maxlength="1000" placeholder="assets/accessories/hat.svg или https://…/hat.png" />
                 </label>
+                <div class="shop-image-preview" id="shopImagePreview" hidden>
+                  <span>Предпросмотр</span>
+                  <img id="shopImagePreviewImage" alt="Предпросмотр картинки товара" />
+                </div>
                 <label class="shop-editor__wide">
                   Описание
                   <textarea id="shopDescription" maxlength="300" rows="3" placeholder="Что получает ученик и как это работает"></textarea>

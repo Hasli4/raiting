@@ -124,11 +124,39 @@ function crownSvg(mood) {
   return "";
 }
 
+function getAccessoryImageUrl(accessory) {
+  const source = accessory && typeof accessory === "object" ? String(accessory.image_url || "").trim() : "";
+  if (!source || /^javascript:/i.test(source) || /^data:/i.test(source)) return "";
+  return source;
+}
+
+const ACCESSORY_POSITIONS = {
+  head: { x: 21, y: -2, width: 48, height: 42 },
+  face: { x: 12, y: 29, width: 66, height: 31 },
+  neck: { x: 18, y: 57, width: 54, height: 34 },
+  body: { x: 19, y: 53, width: 52, height: 37 },
+  back: { x: 0, y: 34, width: 38, height: 49 },
+  paw: { x: 52, y: 67, width: 37, height: 28 }
+};
+
+function equippedAccessorySvg(student) {
+  const equipped = student && student.equipped_accessories && typeof student.equipped_accessories === "object"
+    ? student.equipped_accessories
+    : {};
+  return ["head", "face", "neck", "body", "back", "paw"].map(function (slot) {
+    const imageUrl = getAccessoryImageUrl(equipped[slot]);
+    if (!imageUrl) return "";
+    const position = ACCESSORY_POSITIONS[slot];
+    return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+  }).join("");
+}
+
 function animalSvg(student, compact) {
   const color = lookupColor(student.color);
   const level = getLevel(Number(student.score));
   const face = emotionSvg(level.mood);
   const crown = crownSvg(level.mood);
+  const accessories = equippedAccessorySvg(student);
   const commonOpen = '<svg viewBox="0 0 90 100" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
   const commonClose = '</svg>';
   const body = color.primary;
@@ -144,7 +172,7 @@ function animalSvg(student, compact) {
       '<path d="M40 50 l5 8 5-8z" fill="#f4b554"/>' +
       '<path d="M22 62 Q10 76 24 80 M68 62 Q80 76 66 80" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' +
       '<path d="M35 76 Q45 82 55 76" stroke="' + dark + '" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
-      crown + commonClose;
+      crown + accessories + commonClose;
   }
 
   if (student.avatar_id === "capybara") {
@@ -156,7 +184,7 @@ function animalSvg(student, compact) {
       '<circle cx="34" cy="45" r="3" fill="#17332b"/><circle cx="56" cy="45" r="3" fill="#17332b"/>' +
       '<path d="M40 53 q5 3 10 0" stroke="' + dark + '" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
       '<path d="M24 80 v7 M65 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' +
-      crown + commonClose;
+      crown + accessories + commonClose;
   }
 
   if (student.avatar_id === "cat") {
@@ -167,7 +195,7 @@ function animalSvg(student, compact) {
       face +
       '<path d="M22 54 h14 M54 54 h14 M21 60 h14 M55 60 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/>' +
       '<path d="M28 75 Q17 86 8 80" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/>' +
-      crown + commonClose;
+      crown + accessories + commonClose;
   }
 
   if (student.avatar_id === "panda") {
@@ -180,7 +208,7 @@ function animalSvg(student, compact) {
       '<ellipse cx="45" cy="52" rx="5" ry="3" fill="#273d39"/>' +
       '<path d="M38 58 Q45 64 52 58" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/>' +
       '<path d="M18 65 Q8 72 17 82 M72 65 Q82 72 73 82" stroke="#273d39" stroke-width="10" fill="none" stroke-linecap="round"/>' +
-      crown + commonClose;
+      crown + accessories + commonClose;
   }
 
   return commonOpen +
@@ -191,7 +219,7 @@ function animalSvg(student, compact) {
     '<ellipse cx="45" cy="51" rx="4" ry="3" fill="' + dark + '"/>' +
     '<path d="M25 64 Q8 70 10 88 Q22 91 28 78" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/>' +
     '<path d="M29 79 v8 M61 79 v8" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' +
-    crown + commonClose;
+    crown + accessories + commonClose;
 }
 
 function renderLevels() {
@@ -609,7 +637,7 @@ async function loadStudents() {
   }
   const result = await state.client
     .from("students")
-    .select("id, display_name, avatar_id, color, score, updated_at")
+    .select("id, display_name, avatar_id, color, score, equipped_accessories, updated_at")
     .order("score", { ascending: false });
   if (result.error) {
     elements.connectionStatus.textContent = "Не удалось обновить мир";
