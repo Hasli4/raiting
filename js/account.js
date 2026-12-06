@@ -22,6 +22,13 @@ const LEVELS = [
   { min: 50, max: Infinity, title: "Легенда" }
 ];
 
+const SHOP_CATEGORIES = [
+  { id: "other", title: "Помощь в коде", subtitle: "Дополнительная поддержка сверх обычной помощи", icon: "⌘" },
+  { id: "lesson", title: "Выбор на занятии", subtitle: "Небольшие идеи, которые делают урок твоим", icon: "✦" },
+  { id: "project", title: "Проектные привилегии", subtitle: "Креативные доработки и обратная связь", icon: "♢" },
+  { id: "cosmetic", title: "Украшения героя", subtitle: "Скоро здесь появятся скины и одежда", icon: "✿" }
+];
+
 const config = window.CLASS_WORLD_CONFIG || {};
 const elements = {
   classTitle: document.querySelector("#classTitle"),
@@ -53,7 +60,8 @@ const elements = {
   progressBar: document.querySelector("#progressBar"),
   nextLevelText: document.querySelector("#nextLevelText"),
   walletBalance: document.querySelector("#walletBalance"),
-  shopList: document.querySelector("#shopList")
+  shopList: document.querySelector("#shopList"),
+  shopMessage: document.querySelector("#shopMessage")
 };
 
 const state = {
@@ -62,7 +70,8 @@ const state = {
   session: null,
   selectedAvatar: "fox",
   selectedColor: "amber",
-  needsPasswordSetup: false
+  needsPasswordSetup: false,
+  shopItems: []
 };
 
 function escapeHtml(value) {
@@ -196,18 +205,71 @@ function renderStudent() {
 }
 
 function renderShop(items) {
+  state.shopItems = items;
   if (!items.length) {
     elements.shopList.innerHTML = '<article class="shop-placeholder"><span>✦</span><div><strong>Лавка готовится к открытию</strong><p>Здесь появятся скины, одежда и дополнительные награды от преподавателя.</p></div></article>';
     return;
   }
-  elements.shopList.innerHTML = items.map(function (item) {
-    return '<article class="shop-item"><div><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p></div><span class="shop-item__price">🍃 ' + Number(item.price) + '</span></article>';
+  const walletBalance = Number(state.student?.wallet_balance || 0);
+  elements.shopList.innerHTML = SHOP_CATEGORIES.map(function (category) {
+    const categoryItems = items.filter(function (item) { return item.category === category.id; });
+    if (!categoryItems.length) return "";
+    const cards = categoryItems.map(function (item) {
+      const price = Number(item.price);
+      const limit = item.per_student_limit === null ? null : Number(item.per_student_limit);
+      const purchased = Number(item.already_purchased || 0);
+      const limitReached = limit !== null && purchased >= limit;
+      const notEnoughLeaves = walletBalance < price;
+      const disabled = limitReached || notEnoughLeaves;
+      const buttonText = limitReached
+        ? "Уже запрошено"
+        : notEnoughLeaves
+          ? "Нужно " + price + " 🍃"
+          : "Выбрать";
+      const limitText = limit === 1
+        ? "Можно запросить один раз"
+        : limit
+          ? "Доступно: " + Math.max(0, limit - purchased) + " из " + limit
+          : "Можно запросить несколько раз";
+      return '<article class="shop-item">' +
+        '<div><span class="shop-item__category">' + escapeHtml(category.title) + '</span><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p><p>' + limitText + '</p></div>' +
+        '<div class="shop-item__action"><span class="shop-item__price">🍃 ' + price + '</span>' +
+        '<button class="shop-buy" type="button" data-buy-shop-item="' + item.id + '"' + (disabled ? " disabled" : "") + '>' + buttonText + '</button></div>' +
+        '</article>';
+    }).join("");
+    return '<section class="shop-section"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + category.icon + '</span><div><h3>' + category.title + '</h3><p>' + category.subtitle + '</p></div></div><div class="shop-section__items">' + cards + '</div></section>';
   }).join("");
 }
 
 async function loadShop() {
   const result = await state.client.rpc("student_shop_catalog");
-  if (!result.error) renderShop(result.data || []);
+  if (result.error) {
+    console.error("Не удалось загрузить лавку:", result.error);
+    setMessage(elements.shopMessage, "Не удалось загрузить лавку: " + result.error.message + " Отправь это сообщение преподавателю.");
+    return;
+  }
+  renderShop(result.data || []);
+}
+
+async function buyShopItem(itemId) {
+  const item = state.shopItems.find(function (candidate) { return candidate.id === itemId; });
+  if (!item || !state.student) return;
+  const price = Number(item.price);
+  if (!window.confirm("Потратить " + price + " листьев на награду «" + item.title + "»? Заявка будет отправлена преподавателю.")) return;
+
+  setMessage(elements.shopMessage, "Отправляю заявку…", true);
+  const result = await state.client.rpc("student_buy_shop_item", { p_item_id: itemId });
+  if (result.error) {
+    console.error("Не удалось купить награду:", result.error);
+    setMessage(elements.shopMessage, "Не удалось отправить заявку: " + result.error.message + " Отправь это сообщение преподавателю.");
+    return;
+  }
+
+  const purchase = result.data && result.data[0];
+  if (purchase) state.student.wallet_balance = Number(purchase.wallet_balance);
+  renderStudent();
+  await loadShop();
+  setMessage(elements.shopMessage, "Заявка на «" + item.title + "» отправлена преподавателю. Списано: " + price + " 🍃.", true);
 }
 
 async function loadStudent() {
@@ -371,6 +433,10 @@ function wireEvents() {
     if (!button) return;
     state.selectedColor = button.dataset.color;
     renderStudent();
+  });
+  elements.shopList.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-buy-shop-item]");
+    if (button && !button.disabled) buyShopItem(button.dataset.buyShopItem);
   });
   elements.signOut.addEventListener("click", async function () {
     await state.client.auth.signOut({ scope: "local" });
