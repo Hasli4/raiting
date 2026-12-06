@@ -39,6 +39,15 @@ const ATTACHMENT_SLOTS = {
   none: "Не нужно"
 };
 
+const ACCESSORY_POSITIONS = {
+  head: { x: 21, y: -2, width: 48, height: 42 },
+  face: { x: 12, y: 29, width: 66, height: 31 },
+  neck: { x: 18, y: 57, width: 54, height: 34 },
+  body: { x: 19, y: 53, width: 52, height: 37 },
+  back: { x: 0, y: 34, width: 38, height: 49 },
+  paw: { x: 52, y: 67, width: 37, height: 28 }
+};
+
 const PURCHASE_STATUSES = {
   requested: "Ожидает решения",
   approved: "Подтверждено",
@@ -89,7 +98,19 @@ const elements = {
   shopIsActive: document.querySelector("#shopIsActive"),
   shopMessage: document.querySelector("#shopMessage"),
   refreshShop: document.querySelector("#refreshShop"),
-  shopAdminList: document.querySelector("#shopAdminList")
+  shopAdminList: document.querySelector("#shopAdminList"),
+  customPlacementDialog: document.querySelector("#customPlacementDialog"),
+  customPlacementForm: document.querySelector("#customPlacementForm"),
+  customPlacementTitle: document.querySelector("#customPlacementTitle"),
+  customPlacementStage: document.querySelector("#customPlacementStage"),
+  placementScale: document.querySelector("#placementScale"),
+  placementScaleValue: document.querySelector("#placementScaleValue"),
+  placementCropScale: document.querySelector("#placementCropScale"),
+  placementCropScaleValue: document.querySelector("#placementCropScaleValue"),
+  customPlacementMessage: document.querySelector("#customPlacementMessage"),
+  closeCustomPlacement: document.querySelector("#closeCustomPlacement"),
+  cancelCustomPlacement: document.querySelector("#cancelCustomPlacement"),
+  resetCustomPlacement: document.querySelector("#resetCustomPlacement")
 };
 
 const state = {
@@ -100,7 +121,10 @@ const state = {
   search: "",
   activeTab: "heroes",
   shopItems: [],
-  purchases: []
+  purchases: [],
+  customPlacementPurchase: null,
+  customPlacement: null,
+  placementDrag: null
 };
 
 function escapeHtml(value) {
@@ -132,8 +156,16 @@ function emotionSvg(mood) {
   return '<circle cx="34" cy="42" r="3" fill="#17332b"/><circle cx="56" cy="42" r="3" fill="#17332b"/><path d="M39 54 Q45 57 51 54" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>';
 }
 
-function crownSvg(mood) {
-  if (mood === "legend") return '<path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/>';
+function normalizeCrownScale(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? Math.max(0.45, Math.min(0.85, numeric)) : 0.65;
+}
+
+function crownSvg(mood, crownScale) {
+  if (mood === "legend") {
+    const scale = normalizeCrownScale(crownScale);
+    return '<g transform="translate(45 31) scale(' + scale + ') translate(-45 -31)"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
+  }
   if (mood === "cool") return '<path d="M31 24 Q45 13 59 24" fill="none" stroke="#ffe16c" stroke-width="4" stroke-linecap="round"/>';
   if (mood === "proud") return '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#fff2a7" stroke-width="4" stroke-linecap="round"/>';
   return "";
@@ -143,7 +175,7 @@ function animalSvg(student) {
   const color = COLORS.find(function (item) { return item.id === student.color; }) || COLORS[0];
   const level = getLevel(Number(student.score));
   const face = emotionSvg(level.mood);
-  const crown = crownSvg(level.mood);
+  const crown = crownSvg(level.mood, student.crown_scale);
   const start = '<svg viewBox="0 0 90 100" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
   const end = "</svg>";
   const body = color.primary;
@@ -227,6 +259,139 @@ function customAccessoryImageUrl(path) {
   const cleanPath = String(path || "").replace(/^\/+/, "");
   if (!cleanPath || !config.supabaseUrl) return "";
   return String(config.supabaseUrl).replace(/\/$/, "") + "/storage/v1/object/public/custom-accessories/" + cleanPath.split("/").map(encodeURIComponent).join("/");
+}
+
+function getAccessoryPosition(slot, avatarId) {
+  const position = ACCESSORY_POSITIONS[slot] || ACCESSORY_POSITIONS.head;
+  if (slot === "neck" && (avatarId === "cat" || avatarId === "fox")) {
+    return { ...position, x: 13, y: 27, width: 64, height: 64 };
+  }
+  return position;
+}
+
+function normalizeAccessoryPlacement(value) {
+  const placement = value && typeof value === "object" ? value : {};
+  const clamp = function (number, min, max, fallback) {
+    const parsed = Number(number);
+    return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
+  };
+  return {
+    offset_x: clamp(placement.offset_x, -50, 50, 0),
+    offset_y: clamp(placement.offset_y, -60, 60, 0),
+    scale: clamp(placement.scale, 0.35, 2.2, 1),
+    crop_x: clamp(placement.crop_x, -90, 90, 0),
+    crop_y: clamp(placement.crop_y, -90, 90, 0),
+    crop_scale: clamp(placement.crop_scale, 1, 3, 1)
+  };
+}
+
+function placementFrame(student, slot, placement) {
+  const position = getAccessoryPosition(slot, student.avatar_id);
+  const width = position.width * placement.scale;
+  const height = position.height * placement.scale;
+  return {
+    x: position.x + (position.width - width) / 2 + placement.offset_x,
+    y: position.y + (position.height - height) / 2 + placement.offset_y,
+    width: width,
+    height: height
+  };
+}
+
+function placementPercent(value, total) {
+  return (value / total * 100).toFixed(4) + "%";
+}
+
+function placementStudent(purchase) {
+  return state.students.find(function (student) { return student.id === purchase.student_id; }) || {
+    id: purchase.student_id || "preview",
+    display_name: purchase.student_name,
+    avatar_id: "fox",
+    color: "amber",
+    score: 0
+  };
+}
+
+function renderCustomPlacementEditor() {
+  const purchase = state.customPlacementPurchase;
+  if (!purchase || !state.customPlacement) return;
+  const student = placementStudent(purchase);
+  const placement = state.customPlacement;
+  const frame = placementFrame(student, purchase.custom_attachment_slot, placement);
+  const imageUrl = customAccessoryImageUrl(purchase.custom_image_path);
+  const imageLeft = -(placement.crop_scale - 1) * 50 + placement.crop_x / frame.width * 100;
+  const imageTop = -(placement.crop_scale - 1) * 50 + placement.crop_y / frame.height * 100;
+  elements.customPlacementTitle.textContent = "Аксессуар для «" + purchase.student_name + "»";
+  elements.customPlacementStage.innerHTML =
+    '<div class="custom-placement-stage__hero">' + animalSvg(student) + '</div>' +
+    '<div class="custom-placement-frame" data-placement-frame style="left:' + placementPercent(frame.x, 90) + ';top:' + placementPercent(frame.y, 100) + ';width:' + placementPercent(frame.width, 90) + ';height:' + placementPercent(frame.height, 100) + ';">' +
+      '<img data-placement-crop src="' + escapeHtml(imageUrl) + '" alt="Настраиваемый аксессуар" style="width:' + (placement.crop_scale * 100) + '%;height:' + (placement.crop_scale * 100) + '%;left:' + imageLeft + '%;top:' + imageTop + '%;" />' +
+    '</div>';
+  elements.placementScale.value = String(placement.scale);
+  elements.placementCropScale.value = String(placement.crop_scale);
+  elements.placementScaleValue.textContent = Math.round(placement.scale * 100) + "%";
+  elements.placementCropScaleValue.textContent = Math.round(placement.crop_scale * 100) + "%";
+}
+
+function openCustomPlacementEditor(purchase) {
+  state.customPlacementPurchase = purchase;
+  state.customPlacement = normalizeAccessoryPlacement(purchase.custom_placement);
+  state.placementDrag = null;
+  setMessage(elements.customPlacementMessage, "");
+  renderCustomPlacementEditor();
+  elements.customPlacementDialog.showModal();
+}
+
+function closeCustomPlacementEditor() {
+  state.customPlacementPurchase = null;
+  state.customPlacement = null;
+  state.placementDrag = null;
+  setMessage(elements.customPlacementMessage, "");
+  if (elements.customPlacementDialog.open) elements.customPlacementDialog.close();
+}
+
+function stagePoint(event) {
+  const rect = elements.customPlacementStage.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) / rect.width * 90,
+    y: (event.clientY - rect.top) / rect.height * 100
+  };
+}
+
+function startPlacementDrag(event) {
+  const frame = event.target.closest("[data-placement-frame]");
+  if (!frame || !state.customPlacement) return;
+  event.preventDefault();
+  const point = stagePoint(event);
+  state.placementDrag = {
+    pointerId: event.pointerId,
+    mode: event.target.closest("[data-placement-crop]") ? "crop" : "position",
+    startX: point.x,
+    startY: point.y,
+    placement: { ...state.customPlacement }
+  };
+  elements.customPlacementStage.setPointerCapture(event.pointerId);
+  frame.classList.add("is-dragging");
+}
+
+function movePlacementDrag(event) {
+  const drag = state.placementDrag;
+  if (!drag || drag.pointerId !== event.pointerId || !state.customPlacement) return;
+  const point = stagePoint(event);
+  const dx = point.x - drag.startX;
+  const dy = point.y - drag.startY;
+  if (drag.mode === "crop") {
+    state.customPlacement = normalizeAccessoryPlacement({ ...drag.placement, crop_x: drag.placement.crop_x + dx, crop_y: drag.placement.crop_y + dy });
+  } else {
+    state.customPlacement = normalizeAccessoryPlacement({ ...drag.placement, offset_x: drag.placement.offset_x + dx, offset_y: drag.placement.offset_y + dy });
+  }
+  renderCustomPlacementEditor();
+}
+
+function endPlacementDrag(event) {
+  if (!state.placementDrag || state.placementDrag.pointerId !== event.pointerId) return;
+  state.placementDrag = null;
+  if (elements.customPlacementStage.hasPointerCapture(event.pointerId)) elements.customPlacementStage.releasePointerCapture(event.pointerId);
+  renderCustomPlacementEditor();
 }
 
 function resetShopEditor() {
@@ -366,7 +531,7 @@ function renderRoster() {
 async function loadStudents() {
   const result = await state.client
     .from("students")
-    .select("id, display_name, avatar_id, color, score")
+    .select("id, display_name, avatar_id, color, score, crown_scale")
     .order("display_name", { ascending: true });
   if (result.error) {
     window.alert("Не удалось обновить список: " + result.error.message);
@@ -468,15 +633,24 @@ async function saveShopItem(event) {
 async function reviewPurchase(purchaseId, nextStatus) {
   const purchase = state.purchases.find(function (item) { return Number(item.purchase_id) === Number(purchaseId); });
   if (!purchase) return;
+  if (purchase.is_custom_accessory && nextStatus === "approved") {
+    openCustomPlacementEditor(purchase);
+    return;
+  }
   const action = nextStatus === "declined"
     ? "Отклонить заявку и вернуть ученику листья?"
     : nextStatus === "approved"
       ? "Подтвердить заявку?"
       : "Отметить награду выполненной?";
   if (!window.confirm(action)) return;
+  await submitPurchaseReview(purchase, nextStatus, null);
+}
+
+async function submitPurchaseReview(purchase, nextStatus, placement) {
   const result = await state.client.rpc("admin_review_shop_purchase", {
-    p_purchase_id: Number(purchaseId),
-    p_status: nextStatus
+    p_purchase_id: Number(purchase.purchase_id),
+    p_status: nextStatus,
+    p_accessory_placement: placement
   });
   if (result.error) {
     console.error("Не удалось обработать заявку:", result.error);
@@ -484,6 +658,27 @@ async function reviewPurchase(purchaseId, nextStatus) {
     return;
   }
   setMessage(elements.purchaseMessage, nextStatus === "declined" ? "Заявка отклонена, листья возвращены." : "Статус заявки обновлён.", true);
+  await loadPurchases();
+  await loadShopItems();
+}
+
+async function confirmCustomPlacement(event) {
+  event.preventDefault();
+  const purchase = state.customPlacementPurchase;
+  if (!purchase || !state.customPlacement) return;
+  setMessage(elements.customPlacementMessage, "Подтверждаю аксессуар…", true);
+  const result = await state.client.rpc("admin_review_shop_purchase", {
+    p_purchase_id: Number(purchase.purchase_id),
+    p_status: "approved",
+    p_accessory_placement: state.customPlacement
+  });
+  if (result.error) {
+    console.error("Не удалось подтвердить личный аксессуар:", result.error);
+    setMessage(elements.customPlacementMessage, "Не удалось подтвердить аксессуар: " + result.error.message);
+    return;
+  }
+  closeCustomPlacementEditor();
+  setMessage(elements.purchaseMessage, "Свой аксессуар подтверждён и появился у ученика в инвентаре.", true);
   await loadPurchases();
   await loadShopItems();
 }
@@ -666,6 +861,30 @@ function wireEvents() {
     const row = event.target.closest("[data-shop-item-id]");
     if (!button || !row) return;
     editShopItem(state.shopItems.find(function (item) { return item.id === row.dataset.shopItemId; }));
+  });
+  elements.placementScale.addEventListener("input", function () {
+    if (!state.customPlacement) return;
+    state.customPlacement = normalizeAccessoryPlacement({ ...state.customPlacement, scale: elements.placementScale.value });
+    renderCustomPlacementEditor();
+  });
+  elements.placementCropScale.addEventListener("input", function () {
+    if (!state.customPlacement) return;
+    state.customPlacement = normalizeAccessoryPlacement({ ...state.customPlacement, crop_scale: elements.placementCropScale.value });
+    renderCustomPlacementEditor();
+  });
+  elements.customPlacementStage.addEventListener("pointerdown", startPlacementDrag);
+  elements.customPlacementStage.addEventListener("pointermove", movePlacementDrag);
+  elements.customPlacementStage.addEventListener("pointerup", endPlacementDrag);
+  elements.customPlacementStage.addEventListener("pointercancel", endPlacementDrag);
+  elements.customPlacementForm.addEventListener("submit", confirmCustomPlacement);
+  elements.closeCustomPlacement.addEventListener("click", closeCustomPlacementEditor);
+  elements.cancelCustomPlacement.addEventListener("click", closeCustomPlacementEditor);
+  elements.resetCustomPlacement.addEventListener("click", function () {
+    state.customPlacement = normalizeAccessoryPlacement({});
+    renderCustomPlacementEditor();
+  });
+  elements.customPlacementDialog.addEventListener("close", function () {
+    if (state.customPlacementPurchase) closeCustomPlacementEditor();
   });
 }
 

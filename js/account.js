@@ -56,6 +56,22 @@ function getAccessoryPosition(slot, avatarId) {
   return position;
 }
 
+function normalizeAccessoryPlacement(value) {
+  const placement = value && typeof value === "object" ? value : {};
+  const clamp = function (number, min, max, fallback) {
+    const parsed = Number(number);
+    return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
+  };
+  return {
+    offset_x: clamp(placement.offset_x, -50, 50, 0),
+    offset_y: clamp(placement.offset_y, -60, 60, 0),
+    scale: clamp(placement.scale, 0.35, 2.2, 1),
+    crop_x: clamp(placement.crop_x, -90, 90, 0),
+    crop_y: clamp(placement.crop_y, -90, 90, 0),
+    crop_scale: clamp(placement.crop_scale, 1, 3, 1)
+  };
+}
+
 const config = window.CLASS_WORLD_CONFIG || {};
 const elements = {
   classTitle: document.querySelector("#classTitle"),
@@ -79,6 +95,8 @@ const elements = {
   characterLevel: document.querySelector("#characterLevel"),
   avatarChoices: document.querySelector("#avatarChoices"),
   colorChoices: document.querySelector("#colorChoices"),
+  crownScale: document.querySelector("#crownScale"),
+  crownScaleValue: document.querySelector("#crownScaleValue"),
   characterForm: document.querySelector("#characterForm"),
   characterMessage: document.querySelector("#characterMessage"),
   accessoryEditor: document.querySelector("#accessoryEditor"),
@@ -110,6 +128,8 @@ const state = {
   session: null,
   selectedAvatar: "fox",
   selectedColor: "amber",
+  selectedCrownScale: 0.65,
+  appearanceDirty: false,
   needsPasswordSetup: false,
   shopItems: [],
   accessoryItems: [],
@@ -150,7 +170,21 @@ function equippedAccessorySvg(student) {
     const imageUrl = getAccessoryImageUrl(accessory);
     if (!imageUrl) return "";
     const position = getAccessoryPosition(slot, student.avatar_id);
-    return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+    if (!accessory.placement) {
+      return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+    }
+    const placement = normalizeAccessoryPlacement(accessory.placement);
+    const width = position.width * placement.scale;
+    const height = position.height * placement.scale;
+    const x = position.x + (position.width - width) / 2 + placement.offset_x;
+    const y = position.y + (position.height - height) / 2 + placement.offset_y;
+    const imageWidth = width * placement.crop_scale;
+    const imageHeight = height * placement.crop_scale;
+    const imageX = x - (imageWidth - width) / 2 + placement.crop_x;
+    const imageY = y - (imageHeight - height) / 2 + placement.crop_y;
+    const clipId = "accessory-" + String(student.id || "preview").replace(/[^a-z0-9_-]/gi, "") + "-" + slot + "-" + String(accessory.item_id || "item").replace(/[^a-z0-9_-]/gi, "");
+    return '<defs><clipPath id="' + clipId + '"><rect x="' + x + '" y="' + y + '" width="' + width + '" height="' + height + '" rx="2" /></clipPath></defs>' +
+      '<image href="' + escapeHtml(imageUrl) + '" x="' + imageX + '" y="' + imageY + '" width="' + imageWidth + '" height="' + imageHeight + '" preserveAspectRatio="none" clip-path="url(#' + clipId + ')" aria-hidden="true" />';
   }).join("");
 }
 
@@ -166,6 +200,20 @@ function getLevel(score) {
   return LEVELS.find(function (level) { return score >= level.min && score <= level.max; }) || LEVELS[0];
 }
 
+function normalizeCrownScale(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? Math.max(0.45, Math.min(0.85, numeric)) : 0.65;
+}
+
+function crownSvg(levelTitle, crownScale) {
+  if (levelTitle === "Легенда") {
+    const scale = normalizeCrownScale(crownScale);
+    return '<g transform="translate(45 31) scale(' + scale + ') translate(-45 -31)"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
+  }
+  if (levelTitle === "Мастер") return '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#ffe16c" stroke-width="4" stroke-linecap="round"/>';
+  return "";
+}
+
 function animalSvg(student) {
   const color = COLORS.find(function (item) { return item.id === student.color; }) || COLORS[0];
   const level = getLevel(Number(student.score));
@@ -177,11 +225,7 @@ function animalSvg(student) {
     : level.title === "Мастер"
       ? '<path d="M25 39 h17 v8 H25z M48 39 h17 v8 H48z M42 43 h6" stroke="#17332b" stroke-width="2.6" fill="#fff7d0" stroke-linejoin="round"/><path d="M37 56 Q45 61 53 56" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>'
       : '<circle cx="34" cy="42" r="3" fill="#17332b"/><circle cx="56" cy="42" r="3" fill="#17332b"/><path d="M38 54 Q45 61 52 54" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>';
-  const crown = level.title === "Легенда"
-    ? '<path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/>'
-    : level.title === "Мастер"
-      ? '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#ffe16c" stroke-width="4" stroke-linecap="round"/>'
-      : "";
+  const crown = crownSvg(level.title, student.crown_scale);
   const accessories = equippedAccessorySvg(student);
   const open = '<svg viewBox="0 0 90 100" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
 
@@ -261,9 +305,12 @@ function renderStudent() {
   const progress = nextLevel ? Math.min(100, Math.round(((score - level.min) / (nextScore - level.min)) * 100)) : 100;
   const remaining = nextLevel ? Math.max(0, nextScore - score) : 0;
   const preview = {
-    avatar_id: state.selectedAvatar,
-    color: state.selectedColor,
+    // При обновлении инвентаря используем сохранённый образ из базы. Это не даёт
+    // герою «вернуться» к стартовой лисе из старого состояния формы.
+    avatar_id: state.appearanceDirty ? state.selectedAvatar : student.avatar_id,
+    color: state.appearanceDirty ? state.selectedColor : student.color,
     score: score,
+    crown_scale: state.appearanceDirty ? state.selectedCrownScale : student.crown_scale,
     equipped_accessories: state.equippedAccessories
   };
 
@@ -278,6 +325,8 @@ function renderStudent() {
     ? "До следующей ступени — " + remaining + " " + scoreWord(remaining) + " опыта."
     : "Максимальный уровень уже открыт — легенда леса!";
   elements.walletBalance.textContent = String(Number(student.wallet_balance || 0));
+  elements.crownScale.value = String(normalizeCrownScale(state.selectedCrownScale));
+  elements.crownScaleValue.textContent = Math.round(normalizeCrownScale(state.selectedCrownScale) * 100) + "%";
   renderChoices();
 }
 
@@ -315,7 +364,8 @@ function syncEquippedAccessories(items) {
     equipped[item.attachment_slot] = {
       item_id: item.item_id,
       title: item.title,
-      image_url: item.image_url || ""
+      image_url: item.image_url || "",
+      placement: item.placement || null
     };
   });
   state.equippedAccessories = equipped;
@@ -538,6 +588,8 @@ async function loadStudent() {
   state.student = student;
   state.selectedAvatar = student.avatar_id;
   state.selectedColor = student.color;
+  state.selectedCrownScale = normalizeCrownScale(student.crown_scale);
+  state.appearanceDirty = false;
   renderStudent();
 }
 
@@ -595,7 +647,8 @@ async function saveCharacter(event) {
   setMessage(elements.characterMessage, "");
   const result = await state.client.rpc("student_update_character", {
     p_avatar_id: state.selectedAvatar,
-    p_color: state.selectedColor
+    p_color: state.selectedColor,
+    p_crown_scale: state.selectedCrownScale
   });
   if (result.error) {
     console.error("Не удалось сохранить образ героя:", result.error);
@@ -610,6 +663,10 @@ async function saveCharacter(event) {
     setMessage(elements.characterMessage, "Образ сохранён, обновите страницу.", true);
     return;
   }
+  state.selectedAvatar = state.student.avatar_id;
+  state.selectedColor = state.student.color;
+  state.selectedCrownScale = normalizeCrownScale(state.student.crown_scale);
+  state.appearanceDirty = false;
   renderStudent();
   setMessage(elements.characterMessage, "Образ героя сохранён.", true);
 }
@@ -686,12 +743,19 @@ function wireEvents() {
     const button = event.target.closest("[data-avatar]");
     if (!button) return;
     state.selectedAvatar = button.dataset.avatar;
+    state.appearanceDirty = true;
     renderStudent();
   });
   elements.colorChoices.addEventListener("click", function (event) {
     const button = event.target.closest("[data-color]");
     if (!button) return;
     state.selectedColor = button.dataset.color;
+    state.appearanceDirty = true;
+    renderStudent();
+  });
+  elements.crownScale.addEventListener("input", function () {
+    state.selectedCrownScale = normalizeCrownScale(elements.crownScale.value);
+    state.appearanceDirty = true;
     renderStudent();
   });
   elements.shopList.addEventListener("click", function (event) {

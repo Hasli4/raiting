@@ -92,6 +92,17 @@
     return Math.min(1.38, 0.74 + Math.sqrt(Math.max(0, Number(score))) * 0.09);
   }
 
+  function normalizeCrownScale(value) {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? Math.max(0.45, Math.min(0.85, numeric)) : 0.65;
+  }
+
+  function crownSvg(score, crownScale) {
+    if (Number(score) < 50) return "";
+    const scale = normalizeCrownScale(crownScale);
+    return '<g transform="translate(45 31) scale(' + scale + ') translate(-45 -31)"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
+  }
+
   const ACCESSORY_POSITIONS = {
     head: { x: 21, y: -2, width: 48, height: 42 },
     face: { x: 12, y: 29, width: 66, height: 31 },
@@ -109,6 +120,19 @@
     return position;
   }
 
+  function normalizeAccessoryPlacement(value) {
+    const placement = value && typeof value === "object" ? value : {};
+    const clamp = function (number, min, max, fallback) {
+      const parsed = Number(number);
+      return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
+    };
+    return {
+      offset_x: clamp(placement.offset_x, -50, 50, 0), offset_y: clamp(placement.offset_y, -60, 60, 0),
+      scale: clamp(placement.scale, 0.35, 2.2, 1), crop_x: clamp(placement.crop_x, -90, 90, 0),
+      crop_y: clamp(placement.crop_y, -90, 90, 0), crop_scale: clamp(placement.crop_scale, 1, 3, 1)
+    };
+  }
+
   function equippedAccessorySvg(hero) {
     const equipped = hero && hero.equipped_accessories && typeof hero.equipped_accessories === "object"
       ? hero.equipped_accessories
@@ -118,7 +142,21 @@
       const imageUrl = accessory && typeof accessory === "object" ? String(accessory.image_url || "").trim() : "";
       if (!imageUrl || /^javascript:/i.test(imageUrl) || /^data:/i.test(imageUrl)) return "";
       const position = getAccessoryPosition(slot, hero.avatar_id);
-      return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+      if (!accessory.placement) {
+        return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+      }
+      const placement = normalizeAccessoryPlacement(accessory.placement);
+      const width = position.width * placement.scale;
+      const height = position.height * placement.scale;
+      const x = position.x + (position.width - width) / 2 + placement.offset_x;
+      const y = position.y + (position.height - height) / 2 + placement.offset_y;
+      const imageWidth = width * placement.crop_scale;
+      const imageHeight = height * placement.crop_scale;
+      const imageX = x - (imageWidth - width) / 2 + placement.crop_x;
+      const imageY = y - (imageHeight - height) / 2 + placement.crop_y;
+      const clipId = "accessory-" + String(hero.id || "hero").replace(/[^a-z0-9_-]/gi, "") + "-" + slot + "-" + String(accessory.item_id || "item").replace(/[^a-z0-9_-]/gi, "");
+      return '<defs><clipPath id="' + clipId + '"><rect x="' + x + '" y="' + y + '" width="' + width + '" height="' + height + '" rx="2" /></clipPath></defs>' +
+        '<image href="' + escapeHtml(imageUrl) + '" x="' + imageX + '" y="' + imageY + '" width="' + imageWidth + '" height="' + imageHeight + '" preserveAspectRatio="none" clip-path="url(#' + clipId + ')" aria-hidden="true" />';
     }).join("");
   }
 
@@ -130,20 +168,21 @@
     const open = '<svg viewBox="0 0 90 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
     const face = '<circle cx="34" cy="44" r="3" fill="#17332b"/><circle cx="56" cy="44" r="3" fill="#17332b"/><path d="M38 55 Q45 61 52 55" stroke="#17332b" stroke-width="3.2" fill="none" stroke-linecap="round"/>';
     const accessories = equippedAccessorySvg(hero);
+    const crown = crownSvg(hero.score, hero.crown_scale);
 
     if (hero.avatar_id === "owl") {
-      return open + '<ellipse cx="45" cy="63" rx="29" ry="31" fill="' + body + '"/><path d="M21 40 l8-23 13 14 3-14 14-1 9 24" fill="' + dark + '"/><circle cx="34" cy="45" r="13" fill="' + accent + '"/><circle cx="56" cy="45" r="13" fill="' + accent + '"/><circle cx="34" cy="45" r="4" fill="#17332b"/><circle cx="56" cy="45" r="4" fill="#17332b"/><path d="M40 52 l5 8 5-8z" fill="#f4b554"/><path d="M22 64 Q10 76 24 81 M68 64 Q80 76 66 81" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' + accessories + '</svg>';
+      return open + '<ellipse cx="45" cy="63" rx="29" ry="31" fill="' + body + '"/><path d="M21 40 l8-23 13 14 3-14 14-1 9 24" fill="' + dark + '"/><circle cx="34" cy="45" r="13" fill="' + accent + '"/><circle cx="56" cy="45" r="13" fill="' + accent + '"/><circle cx="34" cy="45" r="4" fill="#17332b"/><circle cx="56" cy="45" r="4" fill="#17332b"/><path d="M40 52 l5 8 5-8z" fill="#f4b554"/><path d="M22 64 Q10 76 24 81 M68 64 Q80 76 66 81" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
     }
     if (hero.avatar_id === "capybara") {
-      return open + '<ellipse cx="45" cy="65" rx="33" ry="25" fill="' + body + '"/><circle cx="31" cy="43" r="7" fill="' + dark + '"/><circle cx="59" cy="43" r="7" fill="' + dark + '"/><ellipse cx="45" cy="49" rx="25" ry="23" fill="' + body + '"/><ellipse cx="45" cy="55" rx="13" ry="9" fill="' + accent + '"/>' + face + '<path d="M24 80 v7 M65 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + accessories + '</svg>';
+      return open + '<ellipse cx="45" cy="65" rx="33" ry="25" fill="' + body + '"/><circle cx="31" cy="43" r="7" fill="' + dark + '"/><circle cx="59" cy="43" r="7" fill="' + dark + '"/><ellipse cx="45" cy="49" rx="25" ry="23" fill="' + body + '"/><ellipse cx="45" cy="55" rx="13" ry="9" fill="' + accent + '"/>' + face + '<path d="M24 80 v7 M65 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + accessories + '</svg>';
     }
     if (hero.avatar_id === "cat") {
-      return open + '<path d="M19 47 l2-31 19 14 11-14 18 28v36H20z" fill="' + body + '"/><path d="M24 24 l3 15 9-8 M62 24 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="56" rx="24" ry="20" fill="' + body + '"/>' + face + '<path d="M22 55 h14 M54 55 h14 M21 61 h14 M55 61 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/><path d="M28 76 Q17 87 8 81" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/>' + accessories + '</svg>';
+      return open + '<path d="M19 47 l2-31 19 14 11-14 18 28v36H20z" fill="' + body + '"/><path d="M24 24 l3 15 9-8 M62 24 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="56" rx="24" ry="20" fill="' + body + '"/>' + face + '<path d="M22 55 h14 M54 55 h14 M21 61 h14 M55 61 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/><path d="M28 76 Q17 87 8 81" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
     }
     if (hero.avatar_id === "panda") {
-      return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="62" rx="31" ry="31" fill="' + body + '"/><ellipse cx="45" cy="49" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="43" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="43" rx="9" ry="11" fill="#273d39"/><circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/><ellipse cx="45" cy="53" rx="5" ry="3" fill="#273d39"/><path d="M38 59 Q45 65 52 59" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/>' + accessories + '</svg>';
+      return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="62" rx="31" ry="31" fill="' + body + '"/><ellipse cx="45" cy="49" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="43" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="43" rx="9" ry="11" fill="#273d39"/><circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/><ellipse cx="45" cy="53" rx="5" ry="3" fill="#273d39"/><path d="M38 59 Q45 65 52 59" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
     }
-    return open + '<path d="M24 47 l5-31 16 16 16-16 5 31v33H24z" fill="' + body + '"/><path d="M31 26 l3 14 8-8 M59 26 l-3 14-8-8" fill="' + accent + '"/><ellipse cx="45" cy="58" rx="24" ry="22" fill="' + body + '"/>' + face + '<ellipse cx="45" cy="52" rx="4" ry="3" fill="' + dark + '"/><path d="M25 65 Q8 71 10 89 Q22 92 28 79" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/><path d="M29 80 v7 M61 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + accessories + '</svg>';
+    return open + '<path d="M24 47 l5-31 16 16 16-16 5 31v33H24z" fill="' + body + '"/><path d="M31 26 l3 14 8-8 M59 26 l-3 14-8-8" fill="' + accent + '"/><ellipse cx="45" cy="58" rx="24" ry="22" fill="' + body + '"/>' + face + '<ellipse cx="45" cy="52" rx="4" ry="3" fill="' + dark + '"/><path d="M25 65 Q8 71 10 89 Q22 92 28 79" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/><path d="M29 80 v7 M61 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
 
   async function installStyle(shadow) {

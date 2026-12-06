@@ -117,8 +117,16 @@ function emotionSvg(mood) {
   return '<circle cx="34" cy="42" r="3" fill="#17332b"/><circle cx="56" cy="42" r="3" fill="#17332b"/><path d="M39 54 Q45 57 51 54" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>';
 }
 
-function crownSvg(mood) {
-  if (mood === "legend") return '<path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/>';
+function normalizeCrownScale(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? Math.max(0.45, Math.min(0.85, numeric)) : 0.65;
+}
+
+function crownSvg(mood, crownScale) {
+  if (mood === "legend") {
+    const scale = normalizeCrownScale(crownScale);
+    return '<g transform="translate(45 31) scale(' + scale + ') translate(-45 -31)"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
+  }
   if (mood === "cool") return '<path d="M31 24 Q45 13 59 24" fill="none" stroke="#ffe16c" stroke-width="4" stroke-linecap="round"/>';
   if (mood === "proud") return '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#fff2a7" stroke-width="4" stroke-linecap="round"/>';
   return "";
@@ -154,6 +162,19 @@ function getAccessoryPosition(slot, avatarId) {
   return position;
 }
 
+function normalizeAccessoryPlacement(value) {
+  const placement = value && typeof value === "object" ? value : {};
+  const clamp = function (number, min, max, fallback) {
+    const parsed = Number(number);
+    return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
+  };
+  return {
+    offset_x: clamp(placement.offset_x, -50, 50, 0), offset_y: clamp(placement.offset_y, -60, 60, 0),
+    scale: clamp(placement.scale, 0.35, 2.2, 1), crop_x: clamp(placement.crop_x, -90, 90, 0),
+    crop_y: clamp(placement.crop_y, -90, 90, 0), crop_scale: clamp(placement.crop_scale, 1, 3, 1)
+  };
+}
+
 function equippedAccessorySvg(student) {
   const equipped = student && student.equipped_accessories && typeof student.equipped_accessories === "object"
     ? student.equipped_accessories
@@ -162,7 +183,22 @@ function equippedAccessorySvg(student) {
     const imageUrl = getAccessoryImageUrl(equipped[slot]);
     if (!imageUrl) return "";
     const position = getAccessoryPosition(slot, student.avatar_id);
-    return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+    const accessory = equipped[slot];
+    if (!accessory.placement) {
+      return '<image href="' + escapeHtml(imageUrl) + '" x="' + position.x + '" y="' + position.y + '" width="' + position.width + '" height="' + position.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />';
+    }
+    const placement = normalizeAccessoryPlacement(accessory.placement);
+    const width = position.width * placement.scale;
+    const height = position.height * placement.scale;
+    const x = position.x + (position.width - width) / 2 + placement.offset_x;
+    const y = position.y + (position.height - height) / 2 + placement.offset_y;
+    const imageWidth = width * placement.crop_scale;
+    const imageHeight = height * placement.crop_scale;
+    const imageX = x - (imageWidth - width) / 2 + placement.crop_x;
+    const imageY = y - (imageHeight - height) / 2 + placement.crop_y;
+    const clipId = "accessory-" + String(student.id || "hero").replace(/[^a-z0-9_-]/gi, "") + "-" + slot + "-" + String(accessory.item_id || "item").replace(/[^a-z0-9_-]/gi, "");
+    return '<defs><clipPath id="' + clipId + '"><rect x="' + x + '" y="' + y + '" width="' + width + '" height="' + height + '" rx="2" /></clipPath></defs>' +
+      '<image href="' + escapeHtml(imageUrl) + '" x="' + imageX + '" y="' + imageY + '" width="' + imageWidth + '" height="' + imageHeight + '" preserveAspectRatio="none" clip-path="url(#' + clipId + ')" aria-hidden="true" />';
   }).join("");
 }
 
@@ -170,7 +206,7 @@ function animalSvg(student, compact) {
   const color = lookupColor(student.color);
   const level = getLevel(Number(student.score));
   const face = emotionSvg(level.mood);
-  const crown = crownSvg(level.mood);
+  const crown = crownSvg(level.mood, student.crown_scale);
   const accessories = equippedAccessorySvg(student);
   const commonOpen = '<svg viewBox="0 0 90 100" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
   const commonClose = '</svg>';
@@ -652,7 +688,7 @@ async function loadStudents() {
   }
   const result = await state.client
     .from("students")
-    .select("id, display_name, avatar_id, color, score, equipped_accessories, updated_at")
+    .select("id, display_name, avatar_id, color, score, crown_scale, equipped_accessories, updated_at")
     .order("score", { ascending: false });
   if (result.error) {
     elements.connectionStatus.textContent = "Не удалось обновить мир";

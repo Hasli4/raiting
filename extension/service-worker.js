@@ -40,7 +40,7 @@ async function getOrCreateConfig() {
 async function fetchHeroes() {
   const config = await getOrCreateConfig();
   const response = await fetch(
-    config.supabaseUrl + "/rest/v1/students?select=id,display_name,avatar_id,color,score,equipped_accessories,updated_at&score=gt.1&order=score.desc",
+    config.supabaseUrl + "/rest/v1/students?select=id,display_name,avatar_id,color,score,crown_scale,equipped_accessories,updated_at&score=gt.1&order=score.desc",
     {
       headers: {
         apikey: config.publishableKey,

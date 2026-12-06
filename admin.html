@@ -197,6 +197,32 @@
       </section>
     </main>
 
+    <dialog class="placement-dialog" id="customPlacementDialog" aria-labelledby="customPlacementTitle">
+      <form class="placement-dialog__form" id="customPlacementForm" method="dialog">
+        <div class="placement-dialog__heading">
+          <div>
+            <p class="eyebrow">Проверка аксессуара</p>
+            <h2 id="customPlacementTitle">Подогнать к герою</h2>
+          </div>
+          <button class="dialog-close" id="closeCustomPlacement" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <p class="placement-dialog__copy">Перетаскивайте рамку, чтобы расположить аксессуар. Потяните картинку внутри рамки, чтобы сдвинуть кадрирование.</p>
+        <div class="custom-placement-stage" id="customPlacementStage" aria-label="Предпросмотр положения аксессуара"></div>
+        <div class="placement-controls">
+          <label>Размер аксессуара <input id="placementScale" type="range" min="0.35" max="2.2" step="0.05" value="1" /><output id="placementScaleValue" for="placementScale">100%</output></label>
+          <label>Масштаб внутри рамки <input id="placementCropScale" type="range" min="1" max="3" step="0.05" value="1" /><output id="placementCropScaleValue" for="placementCropScale">100%</output></label>
+        </div>
+        <p class="placement-dialog__hint">Рамка — место аксессуара на герое. Внутри неё изображение обрезается по краям, поэтому можно убрать лишний фон.</p>
+        <p class="form-message" id="customPlacementMessage" role="status" aria-live="polite"></p>
+        <div class="placement-dialog__actions">
+          <button class="button button--quiet" id="resetCustomPlacement" type="button">Сбросить</button>
+          <span></span>
+          <button class="button button--quiet" id="cancelCustomPlacement" type="button">Отмена</button>
+          <button class="button button--primary" type="submit">Подтвердить аксессуар</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="app.config.js"></script>
     <script type="module" src="js/admin.js"></script>
   </body>
