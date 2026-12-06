@@ -19,6 +19,39 @@
     return target instanceof Element ? target.closest("a[href]") : null;
   }
 
+  function contextInvalidated(error) {
+    return /extension context invalidated/i.test(String(error?.message || error || ""));
+  }
+
+  function openPdfInViewerOrFallback(pdfUrl) {
+    try {
+      // После нажатия «Обновить» у расширения старый скрипт остаётся в уже
+      // открытой вкладке до её перезагрузки. В таком случае не показываем
+      // техническую ошибку, а открываем PDF штатным способом.
+      if (!chrome.runtime?.id) {
+        window.location.assign(pdfUrl);
+        return;
+      }
+      chrome.runtime.sendMessage({ type: "open-course-pdf", pdfUrl: pdfUrl }, function (response) {
+        const runtimeError = chrome.runtime?.lastError;
+        if (contextInvalidated(runtimeError)) {
+          window.location.assign(pdfUrl);
+          return;
+        }
+        if (runtimeError || !response?.ok) {
+          const reason = response?.error || "Не удалось открыть PDF в просмотрщике «Герои урока».";
+          window.alert(reason);
+        }
+      });
+    } catch (error) {
+      if (contextInvalidated(error)) {
+        window.location.assign(pdfUrl);
+        return;
+      }
+      window.alert("Не удалось открыть PDF в просмотрщике «Герои урока».\n" + String(error?.message || error));
+    }
+  }
+
   if (!isCoursePage()) return;
 
   document.addEventListener("click", function (event) {
@@ -36,11 +69,6 @@
     if (!isPdfLink(pdfUrl)) return;
 
     event.preventDefault();
-    chrome.runtime.sendMessage({ type: "open-course-pdf", pdfUrl: pdfUrl.href }, function (response) {
-      if (chrome.runtime.lastError || !response?.ok) {
-        const reason = response?.error || "Не удалось открыть PDF в просмотрщике «Герои урока».";
-        window.alert(reason);
-      }
-    });
+    openPdfInViewerOrFallback(pdfUrl.href);
   }, true);
 })();
