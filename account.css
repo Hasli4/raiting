@@ -96,7 +96,8 @@
 .character-accessories__heading h3 { margin: 0; color: var(--forest); font-size: 19px; }
 .character-accessories__heading > p { max-width: 310px; margin: 2px 0 0; color: var(--muted); font-size: 11px; font-weight: 800; line-height: 1.45; text-align: right; }
 
-.progress-card { display: grid; grid-template-rows: auto minmax(188px, 1fr) auto auto; align-items: start; min-height: 100%; background: #edf6e7; }
+.progress-card { min-height: 100%; background: #edf6e7; }
+.progress-card__sticky { position: sticky; top: 18px; display: grid; grid-template-rows: auto minmax(188px, 1fr) auto auto; align-items: start; }
 .progress-card__summary { display: grid; justify-items: start; }
 .progress-card__score { display: block; margin-top: 7px; font-family: "Playfair Display", Georgia, serif; font-size: clamp(56px, 6vw, 74px); line-height: .82; }
 .progress-card__summary > span { margin-top: 6px; color: #58745e; font-size: 11px; font-weight: 900; }
@@ -233,7 +234,7 @@
   .cabinet__intro { display: block; }
   .cabinet__identity { width: fit-content; margin-top: 17px; }
   .cabinet-grid { grid-template-columns: 1fr; }
-  .progress-card { grid-template-rows: auto 210px auto auto; }
+  .progress-card__sticky { position: static; grid-template-rows: auto 210px auto auto; }
   .progress-card__hero { min-height: 198px; }
   .progress-card__hero svg { width: min(55%, 205px); }
   .room-card__heading { padding: 20px 19px 0; }
@@ -257,7 +258,7 @@
   .character-accessories__heading { display: block; }
   .character-accessories__heading > p { max-width: none; margin-top: 7px; text-align: left; }
   .accessory-editor--compact { grid-template-columns: 1fr; }
-  .progress-card { grid-template-rows: auto 184px auto auto; }
+  .progress-card__sticky { grid-template-rows: auto 184px auto auto; }
   .progress-card__score { font-size: 58px; }
   .progress-card__hero { min-height: 172px; }
   .progress-card__hero svg { width: min(64%, 180px); max-height: 190px; }
