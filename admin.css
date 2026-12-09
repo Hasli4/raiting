@@ -142,7 +142,7 @@
 .admin-list { overflow: hidden; border: 1px solid var(--line); border-radius: 17px; background: #fffefa; }
 .admin-list__head, .admin-person {
   display: grid;
-  grid-template-columns: 55px minmax(145px, 1.4fr) minmax(105px, .8fr) minmax(105px, .8fr) 87px minmax(118px, auto);
+  grid-template-columns: 55px minmax(135px, 1.3fr) minmax(95px, .75fr) minmax(95px, .75fr) 76px minmax(96px, .72fr) minmax(118px, auto);
   align-items: center;
   gap: 11px;
 }
@@ -161,6 +161,8 @@
 .admin-person__animal { width: 48px; height: 48px; }
 .admin-person input, .admin-person select { min-height: 37px; padding: 0 8px; font-size: 12px; }
 .admin-person__score { width: 100%; text-align: center; }
+.admin-person__account { color: var(--muted); font-size: 10px; font-weight: 900; line-height: 1.25; }
+.admin-activity-refresh { min-height: 39px; padding-inline: 10px; white-space: nowrap; }
 .admin-person__actions { display: flex; justify-content: flex-end; gap: 5px; }
 .admin-action { min-height: 37px; border: 0; border-radius: 10px; padding: 0 10px; color: #fff; background: var(--forest); font-size: 11px; font-weight: 900; }
 .admin-action--small { width: 34px; padding: 0; font-size: 18px; color: var(--forest); background: #e3f0dc; }
@@ -179,7 +181,8 @@
   .admin-person__animal { grid-row: span 2; }
   .admin-person__name { grid-column: 2 / -1; }
   .admin-person__score { grid-column: 2; }
-  .admin-person__actions { grid-column: 3; }
+  .admin-person__account { grid-column: 3; }
+  .admin-person__actions { grid-column: 2 / -1; justify-content: flex-start; }
   .shop-editor__grid { grid-template-columns: 1fr 1fr; }
   .placement-dialog__form { padding: 20px; }
   .purchase-item, .shop-admin-item { grid-template-columns: 1fr auto; }

@@ -71,6 +71,7 @@ const elements = {
   studentSearch: document.querySelector("#studentSearch"),
   adminRoster: document.querySelector("#adminRoster"),
   adminCount: document.querySelector("#adminCount"),
+  refreshAccountActivity: document.querySelector("#refreshAccountActivity"),
   tabs: Array.from(document.querySelectorAll("[data-admin-tab]")),
   heroesPanel: document.querySelector("#heroesPanel"),
   requestsPanel: document.querySelector("#requestsPanel"),
@@ -122,6 +123,7 @@ const state = {
   activeTab: "heroes",
   shopItems: [],
   purchases: [],
+  accountActivityByStudent: {},
   customPlacementPurchase: null,
   customPlacement: null,
   placementDrag: null
@@ -509,15 +511,22 @@ function renderRoster() {
     return !query || student.display_name.toLocaleLowerCase("ru").includes(query);
   });
   elements.adminCount.textContent = query ? filtered.length + " из " + students.length : students.length + " " + scoreWord(students.length);
-  const head = '<div class="admin-list__head"><span>Герой</span><span>Имя</span><span>Животное</span><span>Цвет</span><span>Баллы</span><span>Действия</span></div>';
+  const head = '<div class="admin-list__head"><span>Герой</span><span>Имя</span><span>Животное</span><span>Цвет</span><span>Баллы</span><span>Вход</span><span>Действия</span></div>';
   const rows = filtered.map(function (student) {
     const label = escapeHtml(student.display_name);
+    const activity = state.accountActivityByStudent[student.id];
+    const accountStatus = !activity || !activity.has_account
+      ? "Нет аккаунта"
+      : activity.last_sign_in_at
+        ? "Вход: " + formatDate(activity.last_sign_in_at)
+        : "Ещё не входил";
     return '<article class="admin-person" data-student-id="' + student.id + '" data-current-score="' + Number(student.score) + '">' +
       '<div class="admin-person__animal">' + animalSvg(student) + '</div>' +
       '<input class="admin-person__name" data-name maxlength="28" value="' + label + '" aria-label="Имя героя ' + label + '" />' +
       '<select data-avatar aria-label="Животное героя ' + label + '">' + selectOptions(AVATARS, student.avatar_id) + '</select>' +
       '<select data-color aria-label="Цвет героя ' + label + '">' + selectOptions(COLORS, student.color) + '</select>' +
       '<input class="admin-person__score" data-score-value type="number" min="0" max="10000" value="' + Number(student.score) + '" inputmode="numeric" aria-label="Баллы героя ' + label + '" />' +
+      '<small class="admin-person__account" title="Последний успешный вход в личный кабинет">' + escapeHtml(accountStatus) + '</small>' +
       '<div class="admin-person__actions">' +
       '<button class="admin-action admin-action--small admin-action--minus" data-change="-1" type="button" aria-label="Убрать балл">−</button>' +
       '<button class="admin-action admin-action--small" data-change="1" type="button" aria-label="Добавить балл">+</button>' +
@@ -538,6 +547,20 @@ async function loadStudents() {
     return;
   }
   state.students = result.data || [];
+  renderRoster();
+}
+
+async function loadAccountActivity() {
+  if (!state.isAdmin) return;
+  const result = await state.client.rpc("admin_student_account_activity");
+  if (result.error) {
+    console.error("Не удалось загрузить активность аккаунтов:", result.error);
+    return;
+  }
+  state.accountActivityByStudent = (result.data || []).reduce(function (all, item) {
+    all[item.student_id] = item;
+    return all;
+  }, {});
   renderRoster();
 }
 
@@ -700,8 +723,7 @@ async function checkAdmin() {
   elements.loginView.hidden = true;
   elements.adminView.hidden = false;
   elements.signOut.hidden = false;
-  await loadStudents();
-  await Promise.all([loadShopItems(), loadPurchases()]);
+  await Promise.all([loadStudents(), loadAccountActivity(), loadShopItems(), loadPurchases()]);
   return true;
 }
 
@@ -819,6 +841,7 @@ function wireEvents() {
     state.search = elements.studentSearch.value;
     renderRoster();
   });
+  elements.refreshAccountActivity.addEventListener("click", loadAccountActivity);
   elements.signOut.addEventListener("click", async function () {
     // Кнопка «Выйти» действует только в текущем браузере.
     await state.client.auth.signOut({ scope: "local" });

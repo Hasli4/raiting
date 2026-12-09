@@ -44,6 +44,9 @@
 .account-login h1, .cabinet h1 { margin-bottom: 14px; font-size: clamp(42px, 5.4vw, 67px); }
 .account-login__copy { max-width: 355px; color: var(--muted); line-height: 1.55; }
 .account-login__note { margin: 18px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.5; }
+.auth-form__link { justify-self: start; margin: -2px 0 0; padding: 3px 0; border: 0; color: #356a50; background: transparent; font: inherit; font-size: 12px; font-weight: 900; text-decoration: underline; text-underline-offset: 3px; }
+.auth-form__link:hover { color: #173d33; }
+.auth-form__link:disabled { opacity: .6; cursor: wait; }
 
 .cabinet { display: grid; gap: 24px; }
 .cabinet[hidden] { display: none; }
