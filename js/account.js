@@ -86,7 +86,6 @@ const elements = {
   loginEmail: document.querySelector("#loginEmail"),
   loginPassword: document.querySelector("#loginPassword"),
   loginMessage: document.querySelector("#loginMessage"),
-  requestPasswordReset: document.querySelector("#requestPasswordReset"),
   passwordView: document.querySelector("#passwordView"),
   passwordForm: document.querySelector("#passwordForm"),
   newPassword: document.querySelector("#newPassword"),
@@ -668,33 +667,6 @@ async function signIn(event) {
   await routeSession();
 }
 
-async function requestPasswordReset() {
-  const email = String(elements.loginEmail.value || "").trim().toLowerCase();
-  setMessage(elements.loginMessage, "");
-  if (!email.includes("@")) {
-    setMessage(elements.loginMessage, "Для короткого логина письмо не придёт. Попросите преподавателя помочь со сменой пароля.");
-    return;
-  }
-  if (!state.client) {
-    setMessage(elements.loginMessage, "Подключение к личному кабинету ещё не готово. Попробуйте через пару секунд.");
-    return;
-  }
-  elements.requestPasswordReset.disabled = true;
-  try {
-    const result = await state.client.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + window.location.pathname
-    });
-    if (result.error) throw result.error;
-    // Supabase deliberately does not disclose whether this e-mail is registered.
-    setMessage(elements.loginMessage, "Если этот e-mail привязан к кабинету, письмо для смены пароля уже отправлено. Проверьте «Спам».", true);
-  } catch (error) {
-    console.error("Не удалось запросить смену пароля:", error);
-    setMessage(elements.loginMessage, "Не удалось отправить письмо. Попробуйте позже или напишите преподавателю.");
-  } finally {
-    elements.requestPasswordReset.disabled = false;
-  }
-}
-
 async function saveCharacter(event) {
   event.preventDefault();
   setMessage(elements.characterMessage, "");
@@ -790,7 +762,6 @@ async function connect() {
 
 function wireEvents() {
   elements.loginForm.addEventListener("submit", signIn);
-  elements.requestPasswordReset.addEventListener("click", requestPasswordReset);
   elements.characterForm.addEventListener("submit", saveCharacter);
   elements.passwordForm.addEventListener("submit", savePassword);
   elements.avatarChoices.addEventListener("click", function (event) {
