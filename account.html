@@ -32,8 +32,8 @@
         <h1>Личный кабинет<br /><em>героя.</em></h1>
         <form class="auth-form" id="loginForm">
           <label>
-            E-mail
-            <input id="loginEmail" name="email" type="email" autocomplete="email" required />
+            E-mail или логин
+            <input id="loginEmail" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@example.com или alexander_d" required />
           </label>
           <label>
             Пароль
@@ -42,7 +42,7 @@
           <p class="form-message" id="loginMessage" role="alert"></p>
           <button class="button button--primary" type="submit">Войти</button>
         </form>
-        <p class="account-login__note">Учётную запись выдаёт преподаватель. Если её ещё нет или вы забыли пароль, напишите ему.</p>
+        <p class="account-login__note">Учётную запись и логин выдаёт преподаватель. Если её ещё нет или вы забыли пароль, напишите ему.</p>
       </section>
 
       <section class="account-login" id="passwordView" hidden>

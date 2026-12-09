@@ -39,6 +39,11 @@ const ATTACHMENT_SLOT_LABELS = {
 };
 
 const ACCESSORY_SLOTS = ["head", "face", "neck", "body", "back", "paw"];
+// Short logins are only a convenient interface for pupils who do not have an
+// e-mail address. Supabase still receives a valid internal e-mail identifier;
+// the service key used to create such users never appears in this website.
+const INTERNAL_LOGIN_DOMAIN = "students.les-otkrytiy.invalid";
+const SHORT_LOGIN_PATTERN = /^[a-z0-9_]{3,32}$/;
 const ACCESSORY_POSITIONS = {
   head: { x: 21, y: -2, width: 48, height: 42 },
   face: { x: 12, y: 29, width: 66, height: 31 },
@@ -270,6 +275,21 @@ function showPasswordSetup(isInvitation) {
     : "Установи новый пароль для своего личного кабинета.";
   setMessage(elements.passwordMessage, "");
   elements.newPassword.focus();
+}
+
+function resolveLoginIdentifier(value) {
+  const login = String(value || "").trim().toLowerCase();
+  if (!login) return { error: "Укажите e-mail или логин." };
+  if (login.includes("@")) return { email: login };
+  if (!SHORT_LOGIN_PATTERN.test(login)) {
+    return { error: "Логин должен состоять из латинских букв, цифр и знака _." };
+  }
+  return { email: login + "@" + INTERNAL_LOGIN_DOMAIN };
+}
+
+function accountIdentityLabel(user) {
+  const shortLogin = user && user.user_metadata && String(user.user_metadata.login || "").trim();
+  return shortLogin || (user && user.email) || "";
 }
 
 function authLinkType() {
@@ -614,7 +634,7 @@ async function routeSession() {
 
   try {
     await loadStudent();
-    elements.accountEmail.textContent = state.session.user.email || "";
+    elements.accountEmail.textContent = accountIdentityLabel(state.session.user);
     elements.authView.hidden = true;
     elements.passwordView.hidden = true;
     elements.cabinetView.hidden = false;
@@ -630,12 +650,17 @@ async function routeSession() {
 async function signIn(event) {
   event.preventDefault();
   setMessage(elements.loginMessage, "");
+  const identifier = resolveLoginIdentifier(elements.loginEmail.value);
+  if (identifier.error) {
+    setMessage(elements.loginMessage, identifier.error);
+    return;
+  }
   const result = await state.client.auth.signInWithPassword({
-    email: elements.loginEmail.value.trim(),
+    email: identifier.email,
     password: elements.loginPassword.value
   });
   if (result.error) {
-    setMessage(elements.loginMessage, "Не удалось войти. Проверьте e-mail и пароль.");
+    setMessage(elements.loginMessage, "Не удалось войти. Проверьте e-mail или логин и пароль.");
     return;
   }
   elements.loginPassword.value = "";
