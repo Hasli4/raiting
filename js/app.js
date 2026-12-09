@@ -101,6 +101,12 @@ function scoreWord(score) {
   return "баллов";
 }
 
+function countsTowardClassDiscoveries(student) {
+  // «Главный» — технический герой преподавателя для проверки кабинета.
+  // Его тестовые баллы не должны искажать общий результат класса.
+  return String(student && student.display_name || "").trim().toLocaleLowerCase("ru") !== "главный";
+}
+
 function emotionSvg(mood) {
   if (mood === "legend") {
     return '<path d="M34 53 Q45 64 56 53" stroke="#17332b" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M28 39 l5 -5 l5 5 M52 39 l5 -5 l5 5" stroke="#17332b" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
@@ -504,7 +510,7 @@ function renderWorld() {
   }
   elements.heroesCount.textContent = String(activeStudents.length);
   elements.pointsCount.textContent = String(state.students.reduce(function (sum, student) {
-    return sum + Number(student.score || 0);
+    return countsTowardClassDiscoveries(student) ? sum + Number(student.score || 0) : sum;
   }, 0));
 
   elements.animals.innerHTML = activeStudents.map(function (student, index) {
@@ -672,13 +678,17 @@ function showHero(studentId) {
   const progress = nextLevel ? Math.min(100, Math.round(((student.score - start) / (end - start)) * 100)) : 100;
   const remaining = nextLevel ? Math.max(0, nextLevel.min - student.score) : 0;
   const nextText = nextLevel ? "До уровня «" + nextLevel.title + "» — " + remaining + " " + scoreWord(remaining) : "Максимальный уровень открыт";
-  const rank = state.students.slice().sort(function (a, b) { return b.score - a.score; }).findIndex(function (item) {
-    return item.id === student.id;
-  }) + 1;
+  const rankedStudents = state.students.filter(countsTowardClassDiscoveries).sort(function (a, b) {
+    return b.score - a.score;
+  });
+  const rank = rankedStudents.findIndex(function (item) { return item.id === student.id; }) + 1;
+  const rankLabel = countsTowardClassDiscoveries(student)
+    ? "место " + rank + " из " + rankedStudents.length
+    : "технический герой · вне рейтинга";
 
   elements.heroDialogContent.innerHTML = '<section class="hero-profile">' +
     '<div class="hero-profile__animal">' + animalSvg(student) + '</div>' +
-    '<p class="eyebrow">' + lookupAvatar(student.avatar_id).label + " · место " + rank + " из " + state.students.length + '</p>' +
+    '<p class="eyebrow">' + lookupAvatar(student.avatar_id).label + " · " + rankLabel + '</p>' +
     '<h2>' + escapeHtml(student.display_name) + '</h2>' +
     '<p class="hero-profile__level">' + level.title + '</p>' +
     '<div class="hero-profile__score"><strong>' + student.score + '</strong><small>' + scoreWord(Number(student.score)) + " опыта" + '</small></div>' +
