@@ -82,60 +82,6 @@
           </div>
         </div>
 
-        <div class="cabinet-grid">
-          <section class="cabinet-card character-card">
-            <div class="card-heading">
-              <div>
-                <p class="eyebrow">Твой герой</p>
-                <h2>Настрой образ</h2>
-              </div>
-              <span class="character-level" id="characterLevel">Путешественник</span>
-            </div>
-            <div class="character-card__content">
-              <div class="character-preview character-preview--legacy" id="characterPreview" aria-label="Предпросмотр героя"></div>
-              <form class="character-form" id="characterForm">
-                <fieldset>
-                  <legend>Животное</legend>
-                  <div class="choice-grid choice-grid--avatars" id="avatarChoices"></div>
-                </fieldset>
-                <fieldset>
-                  <legend>Цвет</legend>
-                  <div class="choice-grid choice-grid--colors" id="colorChoices"></div>
-                </fieldset>
-                <fieldset class="crown-control">
-                  <legend>Корона уровня «Легенда»</legend>
-                  <label>
-                    Расположение
-                    <select id="crownPosition">
-                      <option value="head">На голове</option>
-                      <option value="side">Сбоку от героя</option>
-                      <option value="hidden">Скрыть корону</option>
-                    </select>
-                  </label>
-                  <div class="crown-control__row">
-                    <input id="crownScale" type="range" min="0.45" max="0.85" step="0.05" value="0.65" />
-                    <output id="crownScaleValue" for="crownScale">65%</output>
-                  </div>
-                  <small>Появится после 50 баллов. Размер и положение можно настроить заранее.</small>
-                </fieldset>
-                <p class="form-message" id="characterMessage" role="alert"></p>
-                <button class="button button--primary" type="submit">Сохранить образ</button>
-              </form>
-            </div>
-          </section>
-
-          <aside class="cabinet-card progress-card">
-            <p class="eyebrow">Путь героя</p>
-            <strong class="progress-card__score" id="studentScore">0</strong>
-            <span>баллов опыта</span>
-            <div class="cabinet-progress">
-              <p><span id="progressText">Первый шаг</span><span id="progressPercent">0%</span></p>
-              <div class="progress-bar"><span id="progressBar"></span></div>
-            </div>
-            <p class="progress-card__hint" id="nextLevelText">Продолжай исследовать Python.</p>
-          </aside>
-        </div>
-
         <section class="cabinet-card room-card" id="roomCard" data-requires-feature="cabinet_beta" hidden>
           <div class="room-card__heading">
             <div>
@@ -167,19 +113,74 @@
           </div>
         </section>
 
-        <section class="cabinet-card wardrobe-card">
-          <div class="card-heading">
-            <div>
-              <p class="eyebrow">Инвентарь героя</p>
-              <h2>Выбери аксессуары</h2>
-              <p class="wardrobe-card__copy">Купленные аксессуары можно менять в любой момент. В каждом месте на герое одновременно может быть только один предмет.</p>
+        <div class="cabinet-grid">
+          <section class="cabinet-card character-card">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">Твой герой</p>
+                <h2>Настрой образ</h2>
+              </div>
+              <span class="character-level" id="characterLevel">Путешественник</span>
             </div>
-          </div>
-          <p class="form-message" id="accessoryMessage" role="status" aria-live="polite"></p>
-          <div class="accessory-editor" id="accessoryEditor" aria-live="polite">
-            <p class="accessory-editor__empty">Здесь появятся купленные аксессуары.</p>
-          </div>
-        </section>
+            <div class="character-card__content">
+              <form class="character-form" id="characterForm">
+                <fieldset>
+                  <legend>Животное</legend>
+                  <div class="choice-grid choice-grid--avatars" id="avatarChoices"></div>
+                </fieldset>
+                <fieldset>
+                  <legend>Цвет</legend>
+                  <div class="choice-grid choice-grid--colors" id="colorChoices"></div>
+                </fieldset>
+                <fieldset class="crown-control">
+                  <legend>Корона уровня «Легенда»</legend>
+                  <label>
+                    Расположение
+                    <select id="crownPosition">
+                      <option value="head">На голове</option>
+                      <option value="side">Сбоку от героя</option>
+                      <option value="hidden">Скрыть корону</option>
+                    </select>
+                  </label>
+                  <div class="crown-control__row">
+                    <input id="crownScale" type="range" min="0.45" max="0.85" step="0.05" value="0.65" />
+                    <output id="crownScaleValue" for="crownScale">65%</output>
+                  </div>
+                  <small>Появится после 50 баллов. Размер и положение можно настроить заранее.</small>
+                </fieldset>
+                <p class="form-message" id="characterMessage" role="alert"></p>
+                <button class="button button--primary" type="submit">Сохранить образ</button>
+              </form>
+              <section class="character-accessories" aria-labelledby="accessoriesTitle">
+                <div class="character-accessories__heading">
+                  <div>
+                    <p class="eyebrow">Инвентарь героя</p>
+                    <h3 id="accessoriesTitle">Выбери аксессуары</h3>
+                  </div>
+                  <p>В каждом месте на герое одновременно может быть только один предмет.</p>
+                </div>
+                <p class="form-message" id="accessoryMessage" role="status" aria-live="polite"></p>
+                <div class="accessory-editor accessory-editor--compact" id="accessoryEditor" aria-live="polite">
+                  <p class="accessory-editor__empty">Здесь появятся купленные аксессуары.</p>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <aside class="cabinet-card progress-card">
+            <div class="progress-card__summary">
+              <p class="eyebrow">Путь героя</p>
+              <strong class="progress-card__score" id="studentScore">0</strong>
+              <span>баллов опыта</span>
+            </div>
+            <div class="progress-card__hero" id="characterPreview" aria-label="Предпросмотр героя"></div>
+            <div class="cabinet-progress">
+              <p><span id="progressText">Первый шаг</span><span id="progressPercent">0%</span></p>
+              <div class="progress-bar"><span id="progressBar"></span></div>
+            </div>
+            <p class="progress-card__hint" id="nextLevelText">Продолжай исследовать Python.</p>
+          </aside>
+        </div>
 
         <section class="cabinet-card shop-card">
           <div class="shop-card__heading">

@@ -63,11 +63,7 @@
 .card-heading, .shop-card__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .card-heading h2, .shop-card h2 { margin: 0; font-size: 26px; }
 .character-level { padding: 7px 10px; border-radius: 999px; color: #4d7752; background: #edf6e7; font-size: 11px; font-weight: 900; white-space: nowrap; }
-.character-card__content { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 24px; margin-top: 14px; }
-.character-preview { display: grid; min-height: 212px; place-items: center; border-radius: 24px; background: radial-gradient(circle at 50% 36%, #e8f5dc 0 26%, #d4eac8 27% 40%, #b5d896 41% 100%); }
-.character-preview svg { width: 158px; filter: drop-shadow(0 12px 5px rgba(30, 73, 42, .2)); }
-.account-page[data-feature-flags~="cabinet_beta"] .character-preview--legacy { display: none; }
-.account-page[data-feature-flags~="cabinet_beta"] .character-card__content { grid-template-columns: 1fr; }
+.character-card__content { display: grid; gap: 24px; margin-top: 14px; }
 .character-form { display: grid; gap: 14px; }
 .character-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .character-form legend { margin-bottom: 8px; color: #395148; font-size: 12px; font-weight: 900; }
@@ -95,12 +91,20 @@
 .crown-control output { min-width: 39px; color: var(--forest); font-size: 12px; font-weight: 900; text-align: right; }
 .crown-control small { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; font-weight: 800; line-height: 1.4; }
 
-.progress-card { display: grid; align-content: center; justify-items: start; min-height: 100%; background: #edf6e7; }
-.progress-card__score { display: block; margin-top: 9px; font-family: "Playfair Display", Georgia, serif; font-size: clamp(70px, 9vw, 105px); line-height: .82; }
-.progress-card > span { margin-top: 10px; color: #58745e; font-size: 13px; font-weight: 900; }
-.cabinet-progress { width: 100%; margin-top: 29px; }
+.character-accessories { padding-top: 21px; border-top: 1px solid var(--line); }
+.character-accessories__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.character-accessories__heading h3 { margin: 0; color: var(--forest); font-size: 19px; }
+.character-accessories__heading > p { max-width: 310px; margin: 2px 0 0; color: var(--muted); font-size: 11px; font-weight: 800; line-height: 1.45; text-align: right; }
+
+.progress-card { display: grid; grid-template-rows: auto minmax(188px, 1fr) auto auto; align-items: start; min-height: 100%; background: #edf6e7; }
+.progress-card__summary { display: grid; justify-items: start; }
+.progress-card__score { display: block; margin-top: 7px; font-family: "Playfair Display", Georgia, serif; font-size: clamp(56px, 6vw, 74px); line-height: .82; }
+.progress-card__summary > span { margin-top: 6px; color: #58745e; font-size: 11px; font-weight: 900; }
+.progress-card__hero { display: grid; min-height: 188px; place-items: end center; margin: 5px 0 11px; border-radius: 22px; background: radial-gradient(circle at 50% 32%, #f8f8db 0 23%, #dbeecf 24% 45%, #b6da99 46% 100%); box-shadow: inset 0 0 0 1px rgba(83, 126, 81, .11); }
+.progress-card__hero svg { width: min(78%, 205px); max-height: 214px; overflow: visible; filter: drop-shadow(0 13px 5px rgba(30, 73, 42, .22)); }
+.cabinet-progress { width: 100%; margin-top: 11px; }
 .cabinet-progress p { display: flex; justify-content: space-between; gap: 9px; margin-bottom: 7px; color: var(--muted); font-size: 11px; font-weight: 900; }
-.progress-card__hint { margin: 18px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.45; }
+.progress-card__hint { margin: 14px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.45; }
 
 .room-card { overflow: hidden; padding: 0; background: #fffdf6; }
 .room-card__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 27px 27px 0; }
@@ -149,8 +153,10 @@
 .room-starter-items span { padding: 6px 9px; border: 1px solid #dce8d4; border-radius: 999px; color: #5b735f; background: #f7fbf2; font-size: 10px; font-weight: 900; }
 .room-card__footer p { max-width: 440px; margin: 0; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.4; text-align: right; }
 
-.wardrobe-card__copy { max-width: 650px; margin: 10px 0 0; color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.5; }
 .accessory-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.accessory-editor--compact { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin-top: 12px; }
+.accessory-editor--compact .accessory-slot { padding: 11px; border-radius: 15px; }
+.accessory-editor--compact .accessory-slot__heading { margin-bottom: 7px; }
 .accessory-editor__empty { grid-column: 1 / -1; margin: 0; padding: 20px; border: 1px dashed #b7ceab; border-radius: 17px; color: var(--muted); background: #f7fbf2; font-size: 12px; font-weight: 800; text-align: center; }
 .accessory-slot { min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 17px; background: #fffefa; }
 .accessory-slot__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
@@ -227,9 +233,9 @@
   .cabinet__intro { display: block; }
   .cabinet__identity { width: fit-content; margin-top: 17px; }
   .cabinet-grid { grid-template-columns: 1fr; }
-  .character-card__content { grid-template-columns: 1fr; }
-  .character-preview { min-height: 164px; }
-  .character-preview svg { width: 130px; }
+  .progress-card { grid-template-rows: auto 210px auto auto; }
+  .progress-card__hero { min-height: 198px; }
+  .progress-card__hero svg { width: min(55%, 205px); }
   .room-card__heading { padding: 20px 19px 0; }
   .room-stage { min-height: 365px; margin: 18px 12px 0; }
   .room-card__footer { display: grid; gap: 10px; padding: 13px 19px 18px; }
@@ -248,6 +254,13 @@
   .shop-card__heading { align-items: flex-start; }
   .wallet { min-width: 84px; padding-inline: 9px; }
   .choice-grid--avatars { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .character-accessories__heading { display: block; }
+  .character-accessories__heading > p { max-width: none; margin-top: 7px; text-align: left; }
+  .accessory-editor--compact { grid-template-columns: 1fr; }
+  .progress-card { grid-template-rows: auto 184px auto auto; }
+  .progress-card__score { font-size: 58px; }
+  .progress-card__hero { min-height: 172px; }
+  .progress-card__hero svg { width: min(64%, 180px); max-height: 190px; }
   .shop-item { grid-template-columns: 1fr; gap: 9px; }
   .shop-item__action { grid-template-columns: 1fr auto; justify-items: stretch; align-items: center; }
   .shop-buy { justify-self: end; }
