@@ -738,18 +738,21 @@ async function routeSession() {
   }
 
   try {
-    await loadStudent();
-    await loadFeatureFlags();
-    applyFeatureGates();
     const adminCheck = await state.client.rpc("admin_me");
     state.isAdmin = !adminCheck.error && adminCheck.data === true;
-    // The regular teacher account still opens the admin panel by default.
-    // «Главный» is granted cabinet_beta in the protected database table, so it
-    // can test the pupil view without giving this access to any other account.
-    if (state.isAdmin && !hasFeature("cabinet_beta")) {
-      window.location.replace("admin.html");
-      return;
+    if (state.isAdmin) {
+      // The teacher normally has no hero, so check admin rights before asking
+      // for a pupil profile. «Главный» has this internal flag and may still
+      // open the pupil cabinet to test upcoming functions.
+      await loadFeatureFlags();
+      if (!hasFeature("cabinet_beta")) {
+        window.location.replace("admin.html");
+        return;
+      }
     }
+    await loadStudent();
+    if (!state.isAdmin) await loadFeatureFlags();
+    applyFeatureGates();
     elements.accountEmail.textContent = accountIdentityLabel(state.session.user);
     elements.authView.hidden = true;
     elements.passwordView.hidden = true;
