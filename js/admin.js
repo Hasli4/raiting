@@ -76,6 +76,9 @@ const elements = {
   heroesPanel: document.querySelector("#heroesPanel"),
   requestsPanel: document.querySelector("#requestsPanel"),
   shopPanel: document.querySelector("#shopPanel"),
+  betaPanel: document.querySelector("#betaPanel"),
+  betaMessage: document.querySelector("#betaMessage"),
+  betaFeatureList: document.querySelector("#betaFeatureList"),
   requestCount: document.querySelector("#requestCount"),
   showClosedPurchases: document.querySelector("#showClosedPurchases"),
   refreshPurchases: document.querySelector("#refreshPurchases"),
@@ -124,6 +127,7 @@ const state = {
   shopItems: [],
   purchases: [],
   accountActivityByStudent: {},
+  featureRollouts: [],
   customPlacementPurchase: null,
   customPlacement: null,
   placementDrag: null
@@ -235,7 +239,8 @@ function setActiveTab(tabId) {
   const panels = {
     heroes: elements.heroesPanel,
     requests: elements.requestsPanel,
-    shop: elements.shopPanel
+    shop: elements.shopPanel,
+    beta: elements.betaPanel
   };
   elements.tabs.forEach(function (tab) {
     const selected = tab.dataset.adminTab === tabId;
@@ -247,6 +252,24 @@ function setActiveTab(tabId) {
   });
   if (tabId === "requests") loadPurchases();
   if (tabId === "shop") loadShopItems();
+  if (tabId === "beta") loadFeatureRollouts();
+}
+
+function renderFeatureRollouts() {
+  if (!state.isAdmin) return;
+  const cards = state.featureRollouts.map(function (feature) {
+    const enabledIds = new Set(feature.student_ids || []);
+    const testers = state.students.map(function (student) {
+      const checked = enabledIds.has(student.id) ? " checked" : "";
+      return '<label class="beta-feature__tester"><input type="checkbox" data-beta-student value="' + student.id + '"' + checked + ' /><span>' + escapeHtml(student.display_name) + '</span></label>';
+    }).join("");
+    return '<article class="beta-feature" data-feature-key="' + escapeHtml(feature.feature_key) + '">' +
+      '<div class="beta-feature__heading"><div><h3>' + escapeHtml(feature.title) + '</h3><p>' + escapeHtml(feature.description) + '</p></div>' +
+      '<label class="beta-feature__global"><input type="checkbox" data-beta-global' + (feature.enabled_for_all ? " checked" : "") + ' /> <span>Открыть всему классу</span></label></div>' +
+      '<details><summary>Выбрать тестовые аккаунты (' + enabledIds.size + ')</summary><div class="beta-feature__testers">' + testers + '</div></details>' +
+      '<div class="beta-feature__actions"><button class="button button--primary" data-save-beta type="button">Сохранить доступ</button></div></article>';
+  }).join("");
+  elements.betaFeatureList.innerHTML = cards || '<p class="admin-list__empty">Настраиваемые функции появятся здесь после обновления базы.</p>';
 }
 
 function categoryLabel(category) {
@@ -564,6 +587,42 @@ async function loadAccountActivity() {
   renderRoster();
 }
 
+async function loadFeatureRollouts() {
+  if (!state.isAdmin) return;
+  const result = await state.client.rpc("admin_feature_rollouts");
+  if (result.error) {
+    console.error("Не удалось загрузить бета-доступ:", result.error);
+    setMessage(elements.betaMessage, "Не удалось загрузить настройки: " + result.error.message);
+    return;
+  }
+  state.featureRollouts = result.data || [];
+  setMessage(elements.betaMessage, "");
+  renderFeatureRollouts();
+}
+
+async function saveFeatureRollout(card) {
+  const featureKey = card.dataset.featureKey;
+  if (!featureKey) return;
+  const button = card.querySelector("[data-save-beta]");
+  const enabledForAll = Boolean(card.querySelector("[data-beta-global]").checked);
+  const studentIds = Array.from(card.querySelectorAll("[data-beta-student]:checked")).map(function (input) { return input.value; });
+  button.disabled = true;
+  setMessage(elements.betaMessage, "Сохраняю доступ…", true);
+  const result = await state.client.rpc("admin_save_feature_rollout", {
+    p_feature_key: featureKey,
+    p_enabled_for_all: enabledForAll,
+    p_student_ids: studentIds
+  });
+  button.disabled = false;
+  if (result.error) {
+    console.error("Не удалось сохранить бета-доступ:", result.error);
+    setMessage(elements.betaMessage, "Не удалось сохранить доступ: " + result.error.message);
+    return;
+  }
+  setMessage(elements.betaMessage, enabledForAll ? "Функция открыта всему классу." : "Доступ тестеров сохранён.", true);
+  await loadFeatureRollouts();
+}
+
 async function loadShopItems() {
   if (!state.isAdmin) return;
   const result = await state.client.rpc("admin_shop_catalog");
@@ -723,7 +782,8 @@ async function checkAdmin() {
   elements.loginView.hidden = true;
   elements.adminView.hidden = false;
   elements.signOut.hidden = false;
-  await Promise.all([loadStudents(), loadAccountActivity(), loadShopItems(), loadPurchases()]);
+  await loadStudents();
+  await Promise.all([loadAccountActivity(), loadShopItems(), loadPurchases(), loadFeatureRollouts()]);
   return true;
 }
 
@@ -842,6 +902,11 @@ function wireEvents() {
     renderRoster();
   });
   elements.refreshAccountActivity.addEventListener("click", loadAccountActivity);
+  elements.betaFeatureList.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-save-beta]");
+    const card = event.target.closest("[data-feature-key]");
+    if (button && card && !button.disabled) saveFeatureRollout(card);
+  });
   elements.signOut.addEventListener("click", async function () {
     // Кнопка «Выйти» действует только в текущем браузере.
     await state.client.auth.signOut({ scope: "local" });

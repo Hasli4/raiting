@@ -44,6 +44,10 @@
 .account-login h1, .cabinet h1 { margin-bottom: 14px; font-size: clamp(42px, 5.4vw, 67px); }
 .account-login__copy { max-width: 355px; color: var(--muted); line-height: 1.55; }
 .account-login__note { margin: 18px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.5; }
+.beta-banner { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border: 1px solid #c7ddae; border-radius: 17px; color: #315c43; background: linear-gradient(100deg, #edf8df, #f9f3cf); box-shadow: 0 9px 25px rgba(59, 103, 60, .08); }
+.beta-banner > span { width: 35px; height: 35px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 12px; color: #fff9d7; background: #467c58; font-size: 19px; }
+.beta-banner strong { display: block; font-size: 12px; }
+.beta-banner p { margin: 3px 0 0; color: #567164; font-size: 11px; font-weight: 700; line-height: 1.35; }
 
 .cabinet { display: grid; gap: 24px; }
 .cabinet[hidden] { display: none; }

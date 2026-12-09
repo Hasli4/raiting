@@ -48,6 +48,7 @@
           <button class="admin-tab is-active" id="tabHeroes" data-admin-tab="heroes" type="button" role="tab" aria-selected="true">Герои и баллы</button>
           <button class="admin-tab" id="tabRequests" data-admin-tab="requests" type="button" role="tab" aria-selected="false">Заявки <span id="requestCount" hidden></span></button>
           <button class="admin-tab" id="tabShop" data-admin-tab="shop" type="button" role="tab" aria-selected="false">Магазин</button>
+          <button class="admin-tab" id="tabBeta" data-admin-tab="beta" type="button" role="tab" aria-selected="false">Бета-доступ</button>
         </div>
 
         <div class="admin-tab-panel" id="heroesPanel" role="tabpanel" aria-labelledby="tabHeroes">
@@ -193,6 +194,20 @@
               <button class="button button--quiet" id="refreshShop" type="button">Обновить</button>
             </div>
             <div class="shop-admin-list" id="shopAdminList" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="admin-tab-panel" id="betaPanel" role="tabpanel" aria-labelledby="tabBeta" hidden>
+          <div class="dashboard-card">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">Ранний доступ</p>
+                <h2>Тестирование будущих функций</h2>
+              </div>
+            </div>
+            <p class="beta-panel__copy">Выберите тестеров для каждой функции или откройте её сразу всему классу. Доступ проверяется в базе, а не только скрывается в интерфейсе.</p>
+            <p class="form-message" id="betaMessage" role="status" aria-live="polite"></p>
+            <div class="beta-feature-list" id="betaFeatureList" aria-live="polite"></div>
           </div>
         </section>
       </section>

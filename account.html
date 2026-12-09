@@ -21,6 +21,7 @@
       </a>
       <div class="account-header__actions">
         <a class="button button--ghost" href="index.html">Открыть мир</a>
+        <a class="button button--quiet" id="teacherPanelLink" href="admin.html" hidden>Панель учителя</a>
         <button class="button button--quiet" id="changePassword" type="button" hidden>Пароль</button>
         <button class="button button--quiet" id="signOut" type="button" hidden>Выйти</button>
       </div>
@@ -65,6 +66,10 @@
       </section>
 
       <section class="cabinet" id="cabinetView" hidden>
+        <aside class="beta-banner" id="betaBanner" hidden>
+          <span aria-hidden="true">✦</span>
+          <div><strong>Режим тестирования включён</strong><p>Этот кабинет раньше других увидит будущие улучшения. Их можно будет открыть классу из панели учителя.</p></div>
+        </aside>
         <div class="cabinet__intro">
           <div>
             <p class="eyebrow">Твоё пространство</p>

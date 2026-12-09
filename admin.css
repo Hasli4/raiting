@@ -75,6 +75,20 @@
 .admin-tab span { display: inline-grid; min-width: 18px; height: 18px; margin-left: 3px; place-items: center; border-radius: 999px; color: var(--forest); background: #fff0a6; font-size: 10px; }
 .admin-tab span[hidden] { display: none; }
 .admin-tab-panel { display: grid; gap: 24px; }
+.beta-panel__copy { max-width: 650px; margin: 14px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.55; }
+.beta-feature-list { display: grid; gap: 14px; margin-top: 19px; }
+.beta-feature { padding: 18px; border: 1px solid #d3e1cd; border-radius: 17px; background: #f8fcf5; }
+.beta-feature__heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.beta-feature h3 { margin: 0; color: var(--forest); font-size: 17px; }
+.beta-feature p { margin: 5px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.beta-feature__global { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; margin: 0; color: #355a45; font-size: 11px; font-weight: 900; text-align: right; }
+.beta-feature__global input { width: 17px; min-height: 17px; height: 17px; margin: 0; accent-color: var(--forest); }
+.beta-feature details { margin-top: 15px; }
+.beta-feature summary { color: #466b51; font-size: 11px; font-weight: 900; cursor: pointer; }
+.beta-feature__testers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 11px; }
+.beta-feature__tester { display: flex; align-items: center; gap: 7px; margin: 0; padding: 8px; border: 1px solid #dce8d7; border-radius: 10px; color: #435a4d; background: #fff; font-size: 11px; font-weight: 800; }
+.beta-feature__tester input { width: 15px; min-height: 15px; height: 15px; margin: 0; accent-color: var(--forest); }
+.beta-feature__actions { display: flex; justify-content: flex-end; margin-top: 15px; }
 .new-student-grid { display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: 12px; margin-top: 18px; }
 .new-student-grid .button { min-height: 44px; }
 .student-form { margin-bottom: 0; padding: 0; border: 0; background: transparent; }
@@ -184,6 +198,7 @@
   .admin-person__account { grid-column: 3; }
   .admin-person__actions { grid-column: 2 / -1; justify-content: flex-start; }
   .shop-editor__grid { grid-template-columns: 1fr 1fr; }
+  .beta-feature__testers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .placement-dialog__form { padding: 20px; }
   .purchase-item, .shop-admin-item { grid-template-columns: 1fr auto; }
   .purchase-item:has(.purchase-item__custom-image) { grid-template-columns: 60px minmax(0, 1fr) auto; }
@@ -209,6 +224,9 @@
   .admin-tabs { gap: 5px; padding: 5px; }
   .admin-tab { flex: 1 1 auto; padding-inline: 10px; }
   .shop-editor__grid { grid-template-columns: 1fr; }
+  .beta-feature__heading { display: block; }
+  .beta-feature__global { justify-content: flex-start; margin-top: 12px; text-align: left; }
+  .beta-feature__testers { grid-template-columns: 1fr; }
   .shop-editor__wide { grid-column: auto; }
   .shop-editor__checks { display: grid; gap: 10px; }
   .placement-controls { grid-template-columns: 1fr; }

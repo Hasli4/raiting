@@ -92,6 +92,7 @@ const elements = {
   repeatPassword: document.querySelector("#repeatPassword"),
   passwordLead: document.querySelector("#passwordLead"),
   passwordMessage: document.querySelector("#passwordMessage"),
+  teacherPanelLink: document.querySelector("#teacherPanelLink"),
   changePassword: document.querySelector("#changePassword"),
   signOut: document.querySelector("#signOut"),
   studentName: document.querySelector("#studentName"),
@@ -124,7 +125,8 @@ const elements = {
   customAccessoryMessage: document.querySelector("#customAccessoryMessage"),
   closeCustomAccessory: document.querySelector("#closeCustomAccessory"),
   cancelCustomAccessory: document.querySelector("#cancelCustomAccessory"),
-  submitCustomAccessory: document.querySelector("#submitCustomAccessory")
+  submitCustomAccessory: document.querySelector("#submitCustomAccessory"),
+  betaBanner: document.querySelector("#betaBanner")
 };
 
 const state = {
@@ -141,7 +143,9 @@ const state = {
   equippedAccessories: {},
   equippingSlot: "",
   customAccessoryItem: null,
-  customAccessoryPreviewUrl: ""
+  customAccessoryPreviewUrl: "",
+  featureFlags: [],
+  isAdmin: false
 };
 
 function escapeHtml(value) {
@@ -256,11 +260,15 @@ function setMessage(element, message, success) {
 
 function showAuth(message) {
   state.student = null;
+  state.featureFlags = [];
+  state.isAdmin = false;
   elements.authView.hidden = false;
   elements.passwordView.hidden = true;
   elements.cabinetView.hidden = true;
   elements.changePassword.hidden = true;
   elements.signOut.hidden = true;
+  elements.teacherPanelLink.hidden = true;
+  elements.betaBanner.hidden = true;
   setMessage(elements.loginMessage, message || "", false);
 }
 
@@ -613,6 +621,29 @@ async function loadStudent() {
   renderStudent();
 }
 
+async function loadFeatureFlags() {
+  const result = await state.client.rpc("student_feature_flags");
+  if (result.error) {
+    // Until the one-time beta migration is applied, the ordinary cabinet keeps
+    // working; it simply has no early-access functions.
+    console.warn("Не удалось загрузить бета-доступ:", result.error.message);
+    state.featureFlags = [];
+    return;
+  }
+  state.featureFlags = (result.data || []).map(function (item) { return item.feature_key; });
+}
+
+function hasFeature(featureKey) {
+  return state.featureFlags.includes(featureKey);
+}
+
+function applyFeatureGates() {
+  document.body.dataset.featureFlags = state.featureFlags.join(" ");
+  document.querySelectorAll("[data-requires-feature]").forEach(function (element) {
+    element.hidden = !hasFeature(element.dataset.requiresFeature);
+  });
+}
+
 async function routeSession() {
   const sessionResult = await state.client.auth.getSession();
   state.session = sessionResult.data.session;
@@ -626,20 +657,27 @@ async function routeSession() {
     return;
   }
 
-  const adminCheck = await state.client.rpc("admin_me");
-  if (!adminCheck.error && adminCheck.data === true) {
-    window.location.replace("admin.html");
-    return;
-  }
-
   try {
     await loadStudent();
+    await loadFeatureFlags();
+    applyFeatureGates();
+    const adminCheck = await state.client.rpc("admin_me");
+    state.isAdmin = !adminCheck.error && adminCheck.data === true;
+    // The regular teacher account still opens the admin panel by default.
+    // «Главный» is granted cabinet_beta in the protected database table, so it
+    // can test the pupil view without giving this access to any other account.
+    if (state.isAdmin && !hasFeature("cabinet_beta")) {
+      window.location.replace("admin.html");
+      return;
+    }
     elements.accountEmail.textContent = accountIdentityLabel(state.session.user);
     elements.authView.hidden = true;
     elements.passwordView.hidden = true;
     elements.cabinetView.hidden = false;
     elements.changePassword.hidden = false;
     elements.signOut.hidden = false;
+    elements.teacherPanelLink.hidden = !state.isAdmin;
+    elements.betaBanner.hidden = !hasFeature("cabinet_beta");
     await Promise.all([loadShop(), loadAccessoryInventory()]);
   } catch (error) {
     await state.client.auth.signOut({ scope: "local" });
