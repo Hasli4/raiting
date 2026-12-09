@@ -17,3 +17,7 @@ test-results/
 supabase/
 README.md
 
+# Private teacher-only material: credentials, student contacts and one-off
+# provisioning scripts must never be committed to the public GitHub Pages repo.
+private/
+
