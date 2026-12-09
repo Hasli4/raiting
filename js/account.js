@@ -156,6 +156,10 @@ const state = {
   isAdmin: false
 };
 
+// This flag only lets the teacher's testing account open the pupil cabinet.
+// Released interface features must never depend on it.
+const INTERNAL_FEATURE_FLAGS = new Set(["cabinet_beta"]);
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -483,7 +487,6 @@ function shopItemMarkup(item, category, walletBalance) {
 }
 
 function renderRoom(items) {
-  if (!hasFeature("cabinet_beta")) return;
   const owned = items.filter(function (item) {
     return item.category === "home_decoration" && Number(item.already_purchased || 0) > 0;
   });
@@ -541,11 +544,7 @@ function renderShop(items) {
     return;
   }
   const walletBalance = Number(state.student?.wallet_balance || 0);
-  if (hasFeature("cabinet_beta")) renderShopBeta(items, walletBalance);
-  else {
-    elements.shopTabs.hidden = true;
-    renderShopClassic(items, walletBalance);
-  }
+  renderShopBeta(items, walletBalance);
 }
 
 async function loadShop() {
@@ -712,6 +711,12 @@ function hasFeature(featureKey) {
   return state.featureFlags.includes(featureKey);
 }
 
+function hasVisibleBetaFeature() {
+  return state.featureFlags.some(function (featureKey) {
+    return !INTERNAL_FEATURE_FLAGS.has(featureKey);
+  });
+}
+
 function applyFeatureGates() {
   document.body.dataset.featureFlags = state.featureFlags.join(" ");
   document.querySelectorAll("[data-requires-feature]").forEach(function (element) {
@@ -752,7 +757,7 @@ async function routeSession() {
     elements.changePassword.hidden = false;
     elements.signOut.hidden = false;
     elements.teacherPanelLink.hidden = !state.isAdmin;
-    elements.betaBanner.hidden = !hasFeature("cabinet_beta");
+    elements.betaBanner.hidden = !hasVisibleBetaFeature();
     await Promise.all([loadShop(), loadAccessoryInventory()]);
   } catch (error) {
     await state.client.auth.signOut({ scope: "local" });

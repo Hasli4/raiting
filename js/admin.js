@@ -264,7 +264,12 @@ function setActiveTab(tabId) {
 
 function renderFeatureRollouts() {
   if (!state.isAdmin) return;
-  const cards = state.featureRollouts.map(function (feature) {
+  // cabinet_beta is only the internal route for the teacher's testing account.
+  // It is not a pupil-facing feature and must not be released to the class.
+  const configurableFeatures = state.featureRollouts.filter(function (feature) {
+    return feature.feature_key !== "cabinet_beta";
+  });
+  const cards = configurableFeatures.map(function (feature) {
     const enabledIds = new Set(feature.student_ids || []);
     const testers = state.students.map(function (student) {
       const checked = enabledIds.has(student.id) ? " checked" : "";
@@ -276,7 +281,7 @@ function renderFeatureRollouts() {
       '<details><summary>Выбрать тестовые аккаунты (' + enabledIds.size + ')</summary><div class="beta-feature__testers">' + testers + '</div></details>' +
       '<div class="beta-feature__actions"><button class="button button--primary" data-save-beta type="button">Сохранить доступ</button></div></article>';
   }).join("");
-  elements.betaFeatureList.innerHTML = cards || '<p class="admin-list__empty">Настраиваемые функции появятся здесь после обновления базы.</p>';
+  elements.betaFeatureList.innerHTML = cards || '<p class="admin-list__empty">Сейчас тестовых функций нет. Следующая новинка появится здесь отдельно, когда будет готова к проверке.</p>';
 }
 
 function categoryLabel(category) {
