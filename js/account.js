@@ -23,9 +23,9 @@ const LEVELS = [
 ];
 
 const SHOP_CATEGORIES = [
-  { id: "pet_accessory", title: "Аксессуары героя", subtitle: "Украшения и будущие предметы для питомца", icon: "✿", fallback: "🎀" },
-  { id: "teacher_bonus", title: "Бонусы от преподавателя", subtitle: "Дополнительные возможности сверх обычной помощи", icon: "✦", fallback: "💡" },
-  { id: "home_decoration", title: "Украшения дома", subtitle: "Заготовка для будущего домика персонажа", icon: "⌂", fallback: "🏡" }
+  { id: "pet_accessory", title: "Аксессуары героя", tabTitle: "Персонаж", subtitle: "Украшения и будущие предметы для питомца", icon: "✿", fallback: "🎀" },
+  { id: "teacher_bonus", title: "Бонусы от преподавателя", tabTitle: "Помощь", subtitle: "Дополнительные возможности сверх обычной помощи", icon: "✦", fallback: "💡" },
+  { id: "home_decoration", title: "Украшения дома", tabTitle: "Оформление", subtitle: "Предметы для комнаты героя", icon: "⌂", fallback: "🏡" }
 ];
 
 const ATTACHMENT_SLOT_LABELS = {
@@ -98,6 +98,10 @@ const elements = {
   studentName: document.querySelector("#studentName"),
   accountEmail: document.querySelector("#accountEmail"),
   characterPreview: document.querySelector("#characterPreview"),
+  roomCharacterPreview: document.querySelector("#roomCharacterPreview"),
+  roomOwnedCount: document.querySelector("#roomOwnedCount"),
+  roomDecorations: document.querySelector("#roomDecorations"),
+  roomCollection: document.querySelector("#roomCollection"),
   characterLevel: document.querySelector("#characterLevel"),
   avatarChoices: document.querySelector("#avatarChoices"),
   colorChoices: document.querySelector("#colorChoices"),
@@ -115,6 +119,7 @@ const elements = {
   nextLevelText: document.querySelector("#nextLevelText"),
   walletBalance: document.querySelector("#walletBalance"),
   shopList: document.querySelector("#shopList"),
+  shopTabs: document.querySelector("#shopTabs"),
   shopMessage: document.querySelector("#shopMessage"),
   customAccessoryDialog: document.querySelector("#customAccessoryDialog"),
   customAccessoryForm: document.querySelector("#customAccessoryForm"),
@@ -141,6 +146,7 @@ const state = {
   appearanceDirty: false,
   needsPasswordSetup: false,
   shopItems: [],
+  activeShopCategory: "pet_accessory",
   accessoryItems: [],
   equippedAccessories: {},
   equippingSlot: "",
@@ -355,6 +361,7 @@ function renderStudent() {
   elements.studentName.textContent = student.display_name;
   elements.characterLevel.textContent = level.title;
   elements.characterPreview.innerHTML = animalSvg(preview);
+  elements.roomCharacterPreview.innerHTML = animalSvg(preview);
   elements.studentScore.textContent = String(score);
   elements.progressPercent.textContent = progress + "%";
   elements.progressBar.style.width = progress + "%";
@@ -443,49 +450,102 @@ async function equipAccessory(slot, itemId) {
   setMessage(elements.accessoryMessage, itemId ? "Аксессуар надет на героя." : "Место на герое освобождено.", true);
 }
 
+function shopItemMarkup(item, category, walletBalance) {
+  const price = Number(item.price);
+  const limit = item.per_student_limit === null ? null : Number(item.per_student_limit);
+  const purchased = Number(item.already_purchased || 0);
+  const limitReached = limit !== null && purchased >= limit;
+  const notEnoughLeaves = walletBalance < price;
+  const disabled = limitReached || notEnoughLeaves;
+  const buttonText = limitReached
+    ? (item.requires_teacher_approval ? "Уже запрошено" : "Куплено")
+    : notEnoughLeaves
+      ? "Нужно " + price + " 🍃"
+      : (item.requires_teacher_approval ? "Запросить" : "Купить");
+  const limitText = limit === 1
+    ? (item.requires_teacher_approval ? "Можно запросить один раз" : "Можно купить один раз")
+    : limit
+      ? "Доступно: " + Math.max(0, limit - purchased) + " из " + limit
+      : (item.requires_teacher_approval ? "Можно запросить несколько раз" : "Можно купить несколько раз");
+  const imageUrl = getAccessoryImageUrl(item);
+  const visual = imageUrl
+    ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
+    : category.fallback;
+  const attachmentText = ATTACHMENT_SLOT_LABELS[item.attachment_slot]
+    ? (item.is_custom_accessory ? " · место выбираешь сам" : " · " + ATTACHMENT_SLOT_LABELS[item.attachment_slot])
+    : "";
+  const isCustomAccessory = Boolean(item.is_custom_accessory);
+  return '<article class="shop-item">' +
+    '<div class="shop-item__main"><span class="shop-item__visual">' + visual + '</span><div><span class="shop-item__category">' + escapeHtml(category.title) + attachmentText + '</span><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p><p>' + limitText + '</p></div></div>' +
+    '<div class="shop-item__action"><span class="shop-item__price">🍃 ' + price + '</span>' +
+    '<button class="shop-buy" type="button" data-' + (isCustomAccessory ? "request-custom-accessory" : "buy-shop-item") + '="' + item.id + '"' + (disabled ? " disabled" : "") + '>' + (isCustomAccessory && !limitReached && !notEnoughLeaves ? "Загрузить и отправить" : buttonText) + '</button></div>' +
+    '</article>';
+}
+
+function renderRoom(items) {
+  if (!hasFeature("cabinet_beta")) return;
+  const owned = items.filter(function (item) {
+    return item.category === "home_decoration" && Number(item.already_purchased || 0) > 0;
+  });
+  const slots = [
+    { x: "9%", y: "57%" }, { x: "73%", y: "64%" }, { x: "42%", y: "65%" },
+    { x: "83%", y: "48%" }, { x: "24%", y: "49%" }, { x: "57%", y: "46%" }
+  ];
+  elements.roomOwnedCount.textContent = owned.length + " " + (owned.length === 1 ? "украшение" : owned.length < 5 ? "украшения" : "украшений");
+  elements.roomDecorations.innerHTML = owned.map(function (item, index) {
+    const position = slots[index % slots.length];
+    const imageUrl = getAccessoryImageUrl(item);
+    const fallback = ["✦", "☘", "☁", "✿", "⌘", "☀"][index % 6];
+    const visual = imageUrl
+      ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
+      : '<span aria-hidden="true">' + fallback + '</span>';
+    return '<div class="room-decoration" style="--room-x:' + position.x + ';--room-y:' + position.y + '" title="' + escapeHtml(item.title) + '">' + visual + '</div>';
+  }).join("");
+  elements.roomCollection.textContent = owned.length
+    ? "В комнате уже есть: " + owned.map(function (item) { return item.title; }).join(", ") + "."
+    : "Первые украшения из вкладки «Оформление» появятся здесь.";
+}
+
+function renderShopClassic(items, walletBalance) {
+  elements.shopList.innerHTML = SHOP_CATEGORIES.map(function (category) {
+    const categoryItems = items.filter(function (item) { return item.category === category.id; });
+    if (!categoryItems.length) return "";
+    const cards = categoryItems.map(function (item) { return shopItemMarkup(item, category, walletBalance); }).join("");
+    return '<section class="shop-section"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + category.icon + '</span><div><h3>' + category.title + '</h3><p>' + category.subtitle + '</p></div></div><div class="shop-section__items">' + cards + '</div></section>';
+  }).join("");
+}
+
+function renderShopBeta(items, walletBalance) {
+  const category = SHOP_CATEGORIES.find(function (item) { return item.id === state.activeShopCategory; }) || SHOP_CATEGORIES[0];
+  state.activeShopCategory = category.id;
+  elements.shopTabs.innerHTML = SHOP_CATEGORIES.map(function (item) {
+    const selected = item.id === category.id;
+    const count = items.filter(function (shopItem) { return shopItem.category === item.id; }).length;
+    return '<button class="shop-tab' + (selected ? " is-selected" : "") + '" type="button" role="tab" aria-selected="' + selected + '" data-shop-category="' + item.id + '"><span aria-hidden="true">' + item.icon + '</span>' + (item.tabTitle || item.title) + '<small>' + count + '</small></button>';
+  }).join("");
+  elements.shopTabs.hidden = false;
+  const categoryItems = items.filter(function (item) { return item.category === category.id; });
+  if (!categoryItems.length) {
+    elements.shopList.innerHTML = '<article class="shop-placeholder"><span>' + category.fallback + '</span><div><strong>В этом разделе пока пусто</strong><p>Новые предметы и возможности скоро появятся в лавке.</p></div></article>';
+    return;
+  }
+  elements.shopList.innerHTML = '<section class="shop-section shop-section--tabbed"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + category.icon + '</span><div><h3>' + category.title + '</h3><p>' + category.subtitle + '</p></div></div><div class="shop-section__items">' + categoryItems.map(function (item) { return shopItemMarkup(item, category, walletBalance); }).join("") + '</div></section>';
+}
+
 function renderShop(items) {
   state.shopItems = items;
+  renderRoom(items);
   if (!items.length) {
+    elements.shopTabs.hidden = true;
     elements.shopList.innerHTML = '<article class="shop-placeholder"><span>✦</span><div><strong>Лавка готовится к открытию</strong><p>Здесь появятся скины, одежда и дополнительные награды от преподавателя.</p></div></article>';
     return;
   }
   const walletBalance = Number(state.student?.wallet_balance || 0);
-  elements.shopList.innerHTML = SHOP_CATEGORIES.map(function (category) {
-    const categoryItems = items.filter(function (item) { return item.category === category.id; });
-    if (!categoryItems.length) return "";
-    const cards = categoryItems.map(function (item) {
-      const price = Number(item.price);
-      const limit = item.per_student_limit === null ? null : Number(item.per_student_limit);
-      const purchased = Number(item.already_purchased || 0);
-      const limitReached = limit !== null && purchased >= limit;
-      const notEnoughLeaves = walletBalance < price;
-      const disabled = limitReached || notEnoughLeaves;
-      const buttonText = limitReached
-        ? (item.requires_teacher_approval ? "Уже запрошено" : "Куплено")
-        : notEnoughLeaves
-          ? "Нужно " + price + " 🍃"
-          : (item.requires_teacher_approval ? "Запросить" : "Купить");
-      const limitText = limit === 1
-        ? (item.requires_teacher_approval ? "Можно запросить один раз" : "Можно купить один раз")
-        : limit
-          ? "Доступно: " + Math.max(0, limit - purchased) + " из " + limit
-          : (item.requires_teacher_approval ? "Можно запросить несколько раз" : "Можно купить несколько раз");
-      const imageUrl = getAccessoryImageUrl(item);
-      const visual = imageUrl
-        ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
-        : category.fallback;
-      const attachmentText = ATTACHMENT_SLOT_LABELS[item.attachment_slot]
-        ? (item.is_custom_accessory ? " · место выбираешь сам" : " · " + ATTACHMENT_SLOT_LABELS[item.attachment_slot])
-        : "";
-      const isCustomAccessory = Boolean(item.is_custom_accessory);
-      return '<article class="shop-item">' +
-        '<div class="shop-item__main"><span class="shop-item__visual">' + visual + '</span><div><span class="shop-item__category">' + escapeHtml(category.title) + attachmentText + '</span><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p><p>' + limitText + '</p></div></div>' +
-        '<div class="shop-item__action"><span class="shop-item__price">🍃 ' + price + '</span>' +
-        '<button class="shop-buy" type="button" data-' + (isCustomAccessory ? "request-custom-accessory" : "buy-shop-item") + '="' + item.id + '"' + (disabled ? " disabled" : "") + '>' + (isCustomAccessory && !limitReached && !notEnoughLeaves ? "Загрузить и отправить" : buttonText) + '</button></div>' +
-        '</article>';
-    }).join("");
-    return '<section class="shop-section"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + category.icon + '</span><div><h3>' + category.title + '</h3><p>' + category.subtitle + '</p></div></div><div class="shop-section__items">' + cards + '</div></section>';
-  }).join("");
+  if (hasFeature("cabinet_beta")) renderShopBeta(items, walletBalance);
+  else {
+    elements.shopTabs.hidden = true;
+    renderShopClassic(items, walletBalance);
+  }
 }
 
 async function loadShop() {
@@ -502,9 +562,12 @@ async function buyShopItem(itemId) {
   const item = state.shopItems.find(function (candidate) { return candidate.id === itemId; });
   if (!item || !state.student) return;
   const price = Number(item.price);
+  const isHomeDecoration = item.category === "home_decoration";
   const action = item.requires_teacher_approval
     ? "Заявка будет отправлена преподавателю."
-    : "Предмет будет закреплён за твоим героем.";
+    : isHomeDecoration
+      ? "Предмет сразу появится в твоей комнате."
+      : "Предмет будет закреплён за твоим героем.";
   if (!window.confirm("Потратить " + price + " листьев на награду «" + item.title + "»? " + action)) return;
 
   setMessage(elements.shopMessage, "Отправляю заявку…", true);
@@ -522,7 +585,7 @@ async function buyShopItem(itemId) {
     elements.shopMessage,
     purchase?.status === "requested"
       ? "Заявка на «" + item.title + "» отправлена преподавателю. Списано: " + price + " 🍃."
-      : "Покупка «" + item.title + "» оформлена. Списано: " + price + " 🍃. Предмет сохранён за героем.",
+      : "Покупка «" + item.title + "» оформлена. Списано: " + price + " 🍃. " + (isHomeDecoration ? "Предмет появился в комнате." : "Предмет сохранён за героем."),
     true
   );
 }
@@ -856,6 +919,12 @@ function wireEvents() {
     if (button && !button.disabled) buyShopItem(button.dataset.buyShopItem);
     const customButton = event.target.closest("[data-request-custom-accessory]");
     if (customButton && !customButton.disabled) openCustomAccessoryDialog(customButton.dataset.requestCustomAccessory);
+  });
+  elements.shopTabs.addEventListener("click", function (event) {
+    const tab = event.target.closest("[data-shop-category]");
+    if (!tab) return;
+    state.activeShopCategory = tab.dataset.shopCategory;
+    renderShop(state.shopItems);
   });
   elements.accessoryEditor.addEventListener("click", function (event) {
     const button = event.target.closest("[data-equip-slot]");

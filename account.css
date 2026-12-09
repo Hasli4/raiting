@@ -66,6 +66,8 @@
 .character-card__content { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 24px; margin-top: 14px; }
 .character-preview { display: grid; min-height: 212px; place-items: center; border-radius: 24px; background: radial-gradient(circle at 50% 36%, #e8f5dc 0 26%, #d4eac8 27% 40%, #b5d896 41% 100%); }
 .character-preview svg { width: 158px; filter: drop-shadow(0 12px 5px rgba(30, 73, 42, .2)); }
+.account-page[data-feature-flags~="cabinet_beta"] .character-preview--legacy { display: none; }
+.account-page[data-feature-flags~="cabinet_beta"] .character-card__content { grid-template-columns: 1fr; }
 .character-form { display: grid; gap: 14px; }
 .character-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .character-form legend { margin-bottom: 8px; color: #395148; font-size: 12px; font-weight: 900; }
@@ -100,6 +102,53 @@
 .cabinet-progress p { display: flex; justify-content: space-between; gap: 9px; margin-bottom: 7px; color: var(--muted); font-size: 11px; font-weight: 900; }
 .progress-card__hint { margin: 18px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.45; }
 
+.room-card { overflow: hidden; padding: 0; background: #fffdf6; }
+.room-card__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 27px 27px 0; }
+.room-card__heading h2 { margin: 0; font-size: 26px; }
+.room-card__heading > div > p:last-child { max-width: 580px; margin: 9px 0 0; color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.5; }
+.room-card__count { flex: 0 0 auto; margin-top: 3px; padding: 7px 10px; border-radius: 999px; color: #4d7752; background: #edf6e7; font-size: 10px; font-weight: 900; white-space: nowrap; }
+.room-stage { position: relative; min-height: 405px; margin: 22px 18px 0; overflow: hidden; border: 1px solid rgba(42, 79, 57, .14); border-radius: 21px; isolation: isolate; background: #dceccf; }
+.room-stage__wall { position: absolute; inset: 0 0 29%; z-index: -4; background: radial-gradient(circle at 76% 20%, rgba(255,255,226,.86), transparent 18%), repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 1px, transparent 1px 47px), linear-gradient(145deg, #cadfb7, #f5eed2 58%, #c6dfcc); }
+.room-stage__wall::after { position: absolute; right: 0; bottom: 0; left: 0; height: 9px; background: #8dab75; content: ""; }
+.room-stage__floor { position: absolute; right: -6%; bottom: -16%; left: -6%; z-index: -3; height: 48%; transform: perspective(420px) rotateX(57deg); transform-origin: bottom; border-top: 7px solid #a87649; background: repeating-linear-gradient(90deg, #c99461 0 48px, #b98454 48px 51px), repeating-linear-gradient(0deg, rgba(83,54,32,.12) 0 2px, transparent 2px 42px); box-shadow: inset 0 22px 38px rgba(74,54,30,.17); }
+.room-stage__window { position: absolute; top: 38px; left: 8%; width: 100px; height: 118px; overflow: hidden; border: 9px solid #8e623d; border-radius: 49px 49px 10px 10px; background: linear-gradient(#9dd9ed 0 56%, #b7dea1 57%); box-shadow: 0 7px 0 rgba(84, 59, 34, .17), inset 0 0 0 3px #dfc892; }
+.room-stage__window::before, .room-stage__window::after { position: absolute; z-index: 2; background: rgba(113, 76, 42, .8); content: ""; }
+.room-stage__window::before { top: 0; bottom: 0; left: 50%; width: 4px; transform: translateX(-50%); }
+.room-stage__window::after { right: 0; bottom: 43%; left: 0; height: 4px; }
+.room-stage__window span { position: absolute; top: 19px; left: 17px; width: 26px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.82); box-shadow: 17px 3px 0 1px rgba(255,255,255,.82), 35px -3px 0 -1px rgba(255,255,255,.8); }
+.room-stage__window i { position: absolute; right: -13px; bottom: -15px; width: 123px; height: 29px; border-radius: 50%; background: #7caf67; box-shadow: -44px -7px 0 -10px #6e9f5c; }
+.room-stage__wall-art { position: absolute; top: 58px; right: 15%; display: grid; width: 69px; height: 49px; place-items: center; border: 7px solid #eccf94; border-radius: 7px; color: #45705a; background: #fbf5de; box-shadow: 3px 4px 0 rgba(68, 79, 47, .14); font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 900; transform: rotate(4deg); }
+.room-bed { position: absolute; bottom: 76px; left: 6%; width: 175px; height: 81px; transform: rotate(-3deg); filter: drop-shadow(0 10px 6px rgba(54, 59, 36, .18)); }
+.room-bed__mattress { position: absolute; right: 0; bottom: 0; left: 0; height: 47px; border: 3px solid #7f735c; border-radius: 14px 19px 10px 10px; background: repeating-linear-gradient(90deg, #d9d0bd 0 14px, #c8bea9 14px 16px); }
+.room-bed__blanket { position: absolute; right: 4px; bottom: 9px; width: 89px; height: 37px; border-radius: 13px 13px 8px 8px; background: repeating-linear-gradient(45deg, #9fc6a8 0 9px, #86b591 9px 18px); }
+.room-bed__pillow { position: absolute; bottom: 34px; left: 11px; width: 58px; height: 28px; border-radius: 16px; background: #fff5dc; box-shadow: inset -7px -3px 0 rgba(156,135,98,.22); }
+.room-computer { position: absolute; right: 8%; bottom: 91px; width: 188px; height: 143px; filter: drop-shadow(0 11px 6px rgba(54, 59, 36, .18)); }
+.room-computer__desk { position: absolute; right: 0; bottom: 0; left: 0; height: 47px; border-radius: 5px 5px 2px 2px; background: linear-gradient(#9e6741 0 21%, #7c4e33 22% 30%, transparent 31%); }
+.room-computer__desk::before, .room-computer__desk::after { position: absolute; bottom: 0; width: 11px; height: 31px; background: #6d4531; content: ""; }
+.room-computer__desk::before { left: 15px; } .room-computer__desk::after { right: 15px; }
+.room-computer__monitor { position: absolute; bottom: 42px; left: 27px; width: 86px; height: 72px; border: 10px solid #5f5d51; border-radius: 42% 42% 31% 31%; background: radial-gradient(ellipse at 35% 29%, #d1f4ef 0 4%, transparent 5%), linear-gradient(150deg, #3b8690, #174c5d); box-shadow: inset 0 0 0 3px #b9baac; }
+.room-computer__monitor::after { position: absolute; bottom: -22px; left: 32px; width: 17px; height: 15px; border-radius: 0 0 3px 3px; background: #5b584f; content: ""; }
+.room-computer__monitor i { position: absolute; right: -23px; bottom: -25px; width: 60px; height: 8px; border-radius: 50%; background: #5b584f; }
+.room-computer__tower { position: absolute; right: 13px; bottom: 43px; width: 37px; height: 76px; border: 4px solid #57584f; border-radius: 5px; background: linear-gradient(90deg, #777a6e, #41433f); }
+.room-computer__tower::before { position: absolute; top: 13px; left: 9px; width: 9px; height: 9px; border-radius: 50%; background: #a9d567; box-shadow: 0 17px 0 -2px #adad9c; content: ""; }
+.room-computer__keyboard { position: absolute; bottom: 37px; left: 14px; width: 91px; height: 15px; border-radius: 4px 4px 7px 7px; background: repeating-linear-gradient(90deg, #ded8c9 0 6px, #73756c 6px 8px); transform: skewX(-22deg); }
+.room-chair { position: absolute; right: 30%; bottom: 35px; width: 62px; height: 96px; transform: rotate(5deg); filter: drop-shadow(0 10px 5px rgba(54, 59, 36, .18)); }
+.room-chair span { position: absolute; top: 5px; left: 8px; width: 47px; height: 28px; border-radius: 8px 8px 5px 5px; background: #a8794c; box-shadow: inset 0 -6px 0 #7f593c; }
+.room-chair i { position: absolute; top: 31px; left: 13px; width: 37px; height: 22px; border-radius: 4px; background: #b38454; box-shadow: inset 0 -6px 0 #895f40; }
+.room-chair::before, .room-chair::after { position: absolute; top: 51px; width: 8px; height: 43px; background: #724d35; content: ""; }
+.room-chair::before { left: 16px; transform: rotate(7deg); } .room-chair::after { right: 14px; transform: rotate(-7deg); }
+.room-character-preview { position: absolute; bottom: 43px; left: 41%; z-index: 4; width: 132px; height: 171px; display: grid; place-items: end center; pointer-events: none; }
+.room-character-preview svg { width: 126px; max-height: 164px; overflow: visible; filter: drop-shadow(0 12px 5px rgba(30, 73, 42, .22)); }
+.room-decorations { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.room-decoration { position: absolute; bottom: var(--room-y); left: var(--room-x); width: 51px; height: 51px; display: grid; place-items: center; overflow: hidden; border: 2px solid rgba(255,255,255,.75); border-radius: 15px; color: #4c7a58; background: #f1ecd4; box-shadow: 0 6px 0 rgba(55, 84, 51, .16), 0 11px 15px rgba(45, 72, 46, .14); transform: translate(-50%, 50%) rotate(-4deg); }
+.room-decoration:nth-child(even) { transform: translate(-50%, 50%) rotate(5deg); background: #e6f0dd; }
+.room-decoration img { width: 100%; height: 100%; object-fit: contain; }
+.room-decoration span { font-size: 24px; }
+.room-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 15px 27px 21px; }
+.room-starter-items { display: flex; flex-wrap: wrap; gap: 7px; }
+.room-starter-items span { padding: 6px 9px; border: 1px solid #dce8d4; border-radius: 999px; color: #5b735f; background: #f7fbf2; font-size: 10px; font-weight: 900; }
+.room-card__footer p { max-width: 440px; margin: 0; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 1.4; text-align: right; }
+
 .wardrobe-card__copy { max-width: 650px; margin: 10px 0 0; color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.5; }
 .accessory-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
 .accessory-editor__empty { grid-column: 1 / -1; margin: 0; padding: 20px; border: 1px dashed #b7ceab; border-radius: 17px; color: var(--muted); background: #f7fbf2; font-size: 12px; font-weight: 800; text-align: center; }
@@ -125,7 +174,14 @@
 .wallet strong { margin-top: 2px; font-family: "Playfair Display", Georgia, serif; font-size: 28px; line-height: 1; }
 .wallet small { margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 900; }
 .shop-message { margin-top: 18px; }
+.shop-tabs { display: flex; gap: 7px; margin-top: 21px; padding: 6px; overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: #f1f5ed; scrollbar-width: thin; }
+.shop-tab { min-height: 38px; display: flex; align-items: center; gap: 6px; flex: 1 0 max-content; border: 0; border-radius: 11px; padding: 0 12px; color: #5d7464; background: transparent; font: inherit; font-size: 11px; font-weight: 900; white-space: nowrap; transition: color .16s ease, background .16s ease, transform .16s ease; }
+.shop-tab:hover { color: var(--forest); transform: translateY(-1px); }
+.shop-tab.is-selected { color: #fff; background: var(--forest); box-shadow: 0 3px 0 #0d2b23; }
+.shop-tab small { min-width: 17px; height: 17px; display: grid; place-items: center; border-radius: 99px; color: #4d7356; background: #e9f2df; font-size: 9px; }
+.shop-tab.is-selected small { color: var(--forest); background: #fff3ae; }
 .shop-list { display: grid; gap: 21px; margin-top: 24px; }
+.shop-tabs + .shop-list { margin-top: 16px; }
 .shop-section { display: grid; gap: 10px; }
 .shop-section__heading { display: flex; align-items: baseline; gap: 9px; }
 .shop-section__icon { color: #7da06e; font-size: 17px; }
@@ -174,6 +230,14 @@
   .character-card__content { grid-template-columns: 1fr; }
   .character-preview { min-height: 164px; }
   .character-preview svg { width: 130px; }
+  .room-card__heading { padding: 20px 19px 0; }
+  .room-stage { min-height: 365px; margin: 18px 12px 0; }
+  .room-card__footer { display: grid; gap: 10px; padding: 13px 19px 18px; }
+  .room-card__footer p { text-align: left; }
+  .room-computer { right: 4%; transform: scale(.85); transform-origin: bottom right; }
+  .room-bed { left: 2%; transform: scale(.86) rotate(-3deg); transform-origin: bottom left; }
+  .room-character-preview { bottom: 38px; left: 38%; transform: scale(.88); transform-origin: bottom center; }
+  .room-chair { right: 25%; transform: scale(.82) rotate(5deg); transform-origin: bottom center; }
   .accessory-editor { grid-template-columns: 1fr; }
 }
 
@@ -187,4 +251,15 @@
   .shop-item { grid-template-columns: 1fr; gap: 9px; }
   .shop-item__action { grid-template-columns: 1fr auto; justify-items: stretch; align-items: center; }
   .shop-buy { justify-self: end; }
+  .room-card__heading { display: block; }
+  .room-card__count { display: inline-block; margin-top: 12px; }
+  .room-stage { min-height: 320px; }
+  .room-stage__window { top: 27px; left: 5%; transform: scale(.76); transform-origin: top left; }
+  .room-stage__wall-art { top: 33px; right: 9%; transform: scale(.78) rotate(4deg); transform-origin: top right; }
+  .room-computer { right: -7%; bottom: 76px; transform: scale(.68); }
+  .room-bed { bottom: 59px; left: -8%; transform: scale(.68) rotate(-3deg); }
+  .room-character-preview { bottom: 23px; left: 36%; transform: scale(.72); }
+  .room-chair { right: 19%; bottom: 19px; transform: scale(.67) rotate(5deg); }
+  .room-decoration { width: 40px; height: 40px; border-radius: 12px; }
+  .shop-tabs { margin-top: 17px; }
 }

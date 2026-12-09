@@ -92,7 +92,7 @@
               <span class="character-level" id="characterLevel">Путешественник</span>
             </div>
             <div class="character-card__content">
-              <div class="character-preview" id="characterPreview" aria-label="Предпросмотр героя"></div>
+              <div class="character-preview character-preview--legacy" id="characterPreview" aria-label="Предпросмотр героя"></div>
               <form class="character-form" id="characterForm">
                 <fieldset>
                   <legend>Животное</legend>
@@ -136,6 +136,37 @@
           </aside>
         </div>
 
+        <section class="cabinet-card room-card" id="roomCard" data-requires-feature="cabinet_beta" hidden>
+          <div class="room-card__heading">
+            <div>
+              <p class="eyebrow">Твоё место в лесу</p>
+              <h2>Комната героя</h2>
+              <p>Здесь герой отдыхает после задач, придумывает проекты и собирает будущие улучшения.</p>
+            </div>
+            <span class="room-card__count" id="roomOwnedCount">0 украшений</span>
+          </div>
+          <div class="room-stage" aria-label="Комната героя">
+            <div class="room-stage__wall" aria-hidden="true"></div>
+            <div class="room-stage__window" aria-hidden="true"><span></span><i></i></div>
+            <div class="room-stage__wall-art" aria-hidden="true">&lt;/&gt;</div>
+            <div class="room-stage__floor" aria-hidden="true"></div>
+
+            <div class="room-bed" aria-label="Матрас на полу — место для отдыха">
+              <span class="room-bed__pillow"></span><span class="room-bed__mattress"></span><span class="room-bed__blanket"></span>
+            </div>
+            <div class="room-computer" aria-label="Старый компьютер и периферия">
+              <span class="room-computer__desk"></span><span class="room-computer__monitor"><i></i></span><span class="room-computer__tower"></span><span class="room-computer__keyboard"></span>
+            </div>
+            <div class="room-chair" aria-label="Табуретка у компьютера"><span></span><i></i></div>
+            <div class="room-character-preview" id="roomCharacterPreview" aria-label="Герой в своей комнате"></div>
+            <div class="room-decorations" id="roomDecorations" aria-live="polite"></div>
+          </div>
+          <div class="room-card__footer">
+            <div class="room-starter-items"><span>🛏 Матрас</span><span>🖥 Старый ПК</span><span>🪑 Табуретка</span></div>
+            <p id="roomCollection">Первые украшения из вкладки «Оформление» появятся здесь.</p>
+          </div>
+        </section>
+
         <section class="cabinet-card wardrobe-card">
           <div class="card-heading">
             <div>
@@ -164,6 +195,7 @@
             </div>
           </div>
           <p class="form-message shop-message" id="shopMessage" role="status" aria-live="polite"></p>
+          <div class="shop-tabs" id="shopTabs" role="tablist" aria-label="Разделы лесной лавки" data-requires-feature="cabinet_beta" hidden></div>
           <div class="shop-list" id="shopList" aria-live="polite">
             <article class="shop-placeholder">
               <span>✦</span>
