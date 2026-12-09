@@ -101,6 +101,7 @@ const elements = {
   characterLevel: document.querySelector("#characterLevel"),
   avatarChoices: document.querySelector("#avatarChoices"),
   colorChoices: document.querySelector("#colorChoices"),
+  crownPosition: document.querySelector("#crownPosition"),
   crownScale: document.querySelector("#crownScale"),
   crownScaleValue: document.querySelector("#crownScaleValue"),
   characterForm: document.querySelector("#characterForm"),
@@ -135,6 +136,7 @@ const state = {
   session: null,
   selectedAvatar: "fox",
   selectedColor: "amber",
+  selectedCrownPosition: "head",
   selectedCrownScale: 0.65,
   appearanceDirty: false,
   needsPasswordSetup: false,
@@ -214,10 +216,17 @@ function normalizeCrownScale(value) {
   return Number.isFinite(numeric) ? Math.max(0.45, Math.min(0.85, numeric)) : 0.65;
 }
 
-function crownSvg(levelTitle, crownScale) {
+function normalizeCrownPosition(value) {
+  return ["head", "side", "hidden"].includes(value) ? value : "head";
+}
+
+function crownSvg(levelTitle, crownScale, crownPosition) {
   if (levelTitle === "Легенда") {
+    const position = normalizeCrownPosition(crownPosition);
+    if (position === "hidden") return "";
     const scale = normalizeCrownScale(crownScale);
-    return '<g transform="translate(45 31) scale(' + scale + ') translate(-45 -31)"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
+    const anchor = position === "side" ? "translate(72 44) scale(" + (scale * 0.82) + ") translate(-45 -31)" : "translate(45 23) scale(" + scale + ") translate(-45 -31)";
+    return '<g transform="' + anchor + '"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
   }
   if (levelTitle === "Мастер") return '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#ffe16c" stroke-width="4" stroke-linecap="round"/>';
   return "";
@@ -234,7 +243,7 @@ function animalSvg(student) {
     : level.title === "Мастер"
       ? '<path d="M25 39 h17 v8 H25z M48 39 h17 v8 H48z M42 43 h6" stroke="#17332b" stroke-width="2.6" fill="#fff7d0" stroke-linejoin="round"/><path d="M37 56 Q45 61 53 56" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>'
       : '<circle cx="34" cy="42" r="3" fill="#17332b"/><circle cx="56" cy="42" r="3" fill="#17332b"/><path d="M38 54 Q45 61 52 54" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>';
-  const crown = crownSvg(level.title, student.crown_scale);
+  const crown = crownSvg(level.title, student.crown_scale, student.crown_position);
   const accessories = equippedAccessorySvg(student);
   const open = '<svg viewBox="0 0 90 100" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
 
@@ -338,6 +347,7 @@ function renderStudent() {
     avatar_id: state.appearanceDirty ? state.selectedAvatar : student.avatar_id,
     color: state.appearanceDirty ? state.selectedColor : student.color,
     score: score,
+    crown_position: state.appearanceDirty ? state.selectedCrownPosition : student.crown_position,
     crown_scale: state.appearanceDirty ? state.selectedCrownScale : student.crown_scale,
     equipped_accessories: state.equippedAccessories
   };
@@ -353,6 +363,7 @@ function renderStudent() {
     ? "До следующей ступени — " + remaining + " " + scoreWord(remaining) + " опыта."
     : "Максимальный уровень уже открыт — легенда леса!";
   elements.walletBalance.textContent = String(Number(student.wallet_balance || 0));
+  elements.crownPosition.value = normalizeCrownPosition(state.selectedCrownPosition);
   elements.crownScale.value = String(normalizeCrownScale(state.selectedCrownScale));
   elements.crownScaleValue.textContent = Math.round(normalizeCrownScale(state.selectedCrownScale) * 100) + "%";
   renderChoices();
@@ -616,6 +627,7 @@ async function loadStudent() {
   state.student = student;
   state.selectedAvatar = student.avatar_id;
   state.selectedColor = student.color;
+  state.selectedCrownPosition = normalizeCrownPosition(student.crown_position);
   state.selectedCrownScale = normalizeCrownScale(student.crown_scale);
   state.appearanceDirty = false;
   renderStudent();
@@ -711,6 +723,7 @@ async function saveCharacter(event) {
   const result = await state.client.rpc("student_update_character", {
     p_avatar_id: state.selectedAvatar,
     p_color: state.selectedColor,
+    p_crown_position: state.selectedCrownPosition,
     p_crown_scale: state.selectedCrownScale
   });
   if (result.error) {
@@ -728,6 +741,7 @@ async function saveCharacter(event) {
   }
   state.selectedAvatar = state.student.avatar_id;
   state.selectedColor = state.student.color;
+  state.selectedCrownPosition = normalizeCrownPosition(state.student.crown_position);
   state.selectedCrownScale = normalizeCrownScale(state.student.crown_scale);
   state.appearanceDirty = false;
   renderStudent();
@@ -788,7 +802,18 @@ async function connect() {
       .channel("student-cabinet")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "students" }, function (payload) {
         if (state.student && payload.new.id === state.student.id) {
-          Promise.all([loadStudent(), loadAccessoryInventory(), loadShop()]);
+          // An accessory action also updates students. Merge that fresh record
+          // first instead of racing a second student_me request against inventory
+          // loading; otherwise an old form snapshot could briefly return to fox.
+          state.student = { ...state.student, ...payload.new };
+          if (!state.appearanceDirty) {
+            state.selectedAvatar = payload.new.avatar_id;
+            state.selectedColor = payload.new.color;
+            state.selectedCrownPosition = normalizeCrownPosition(payload.new.crown_position);
+            state.selectedCrownScale = normalizeCrownScale(payload.new.crown_scale);
+          }
+          renderStudent();
+          Promise.all([loadAccessoryInventory(), loadShop()]);
         }
       })
       .subscribe();
@@ -813,6 +838,11 @@ function wireEvents() {
     const button = event.target.closest("[data-color]");
     if (!button) return;
     state.selectedColor = button.dataset.color;
+    state.appearanceDirty = true;
+    renderStudent();
+  });
+  elements.crownPosition.addEventListener("change", function () {
+    state.selectedCrownPosition = normalizeCrownPosition(elements.crownPosition.value);
     state.appearanceDirty = true;
     renderStudent();
   });

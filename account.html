@@ -103,12 +103,20 @@
                   <div class="choice-grid choice-grid--colors" id="colorChoices"></div>
                 </fieldset>
                 <fieldset class="crown-control">
-                  <legend>Размер короны уровня «Легенда»</legend>
+                  <legend>Корона уровня «Легенда»</legend>
+                  <label>
+                    Расположение
+                    <select id="crownPosition">
+                      <option value="head">На голове</option>
+                      <option value="side">Сбоку от героя</option>
+                      <option value="hidden">Скрыть корону</option>
+                    </select>
+                  </label>
                   <div class="crown-control__row">
                     <input id="crownScale" type="range" min="0.45" max="0.85" step="0.05" value="0.65" />
                     <output id="crownScaleValue" for="crownScale">65%</output>
                   </div>
-                  <small>Появится после 50 баллов. Настройка сохранится заранее.</small>
+                  <small>Появится после 50 баллов. Размер и положение можно настроить заранее.</small>
                 </fieldset>
                 <p class="form-message" id="characterMessage" role="alert"></p>
                 <button class="button button--primary" type="submit">Сохранить образ</button>

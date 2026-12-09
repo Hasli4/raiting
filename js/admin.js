@@ -167,10 +167,17 @@ function normalizeCrownScale(value) {
   return Number.isFinite(numeric) ? Math.max(0.45, Math.min(0.85, numeric)) : 0.65;
 }
 
-function crownSvg(mood, crownScale) {
+function normalizeCrownPosition(value) {
+  return ["head", "side", "hidden"].includes(value) ? value : "head";
+}
+
+function crownSvg(mood, crownScale, crownPosition) {
   if (mood === "legend") {
+    const position = normalizeCrownPosition(crownPosition);
+    if (position === "hidden") return "";
     const scale = normalizeCrownScale(crownScale);
-    return '<g transform="translate(45 31) scale(' + scale + ') translate(-45 -31)"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
+    const anchor = position === "side" ? "translate(72 44) scale(" + (scale * 0.82) + ") translate(-45 -31)" : "translate(45 23) scale(" + scale + ") translate(-45 -31)";
+    return '<g transform="' + anchor + '"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
   }
   if (mood === "cool") return '<path d="M31 24 Q45 13 59 24" fill="none" stroke="#ffe16c" stroke-width="4" stroke-linecap="round"/>';
   if (mood === "proud") return '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#fff2a7" stroke-width="4" stroke-linecap="round"/>';
@@ -181,7 +188,7 @@ function animalSvg(student) {
   const color = COLORS.find(function (item) { return item.id === student.color; }) || COLORS[0];
   const level = getLevel(Number(student.score));
   const face = emotionSvg(level.mood);
-  const crown = crownSvg(level.mood, student.crown_scale);
+  const crown = crownSvg(level.mood, student.crown_scale, student.crown_position);
   const start = '<svg viewBox="0 0 90 100" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
   const end = "</svg>";
   const body = color.primary;
@@ -563,7 +570,7 @@ function renderRoster() {
 async function loadStudents() {
   const result = await state.client
     .from("students")
-    .select("id, display_name, avatar_id, color, score, crown_scale")
+    .select("id, display_name, avatar_id, color, score, crown_scale, crown_position")
     .order("display_name", { ascending: true });
   if (result.error) {
     window.alert("Не удалось обновить список: " + result.error.message);

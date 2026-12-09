@@ -97,10 +97,17 @@
     return Number.isFinite(numeric) ? Math.max(0.45, Math.min(0.85, numeric)) : 0.65;
   }
 
-  function crownSvg(score, crownScale) {
+  function normalizeCrownPosition(value) {
+    return ["head", "side", "hidden"].includes(value) ? value : "head";
+  }
+
+  function crownSvg(score, crownScale, crownPosition) {
     if (Number(score) < 50) return "";
+    const position = normalizeCrownPosition(crownPosition);
+    if (position === "hidden") return "";
     const scale = normalizeCrownScale(crownScale);
-    return '<g transform="translate(45 31) scale(' + scale + ') translate(-45 -31)"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
+    const anchor = position === "side" ? "translate(72 44) scale(" + (scale * 0.82) + ") translate(-45 -31)" : "translate(45 23) scale(" + scale + ") translate(-45 -31)";
+    return '<g transform="' + anchor + '"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
   }
 
   const ACCESSORY_POSITIONS = {
@@ -168,7 +175,7 @@
     const open = '<svg viewBox="0 0 90 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
     const face = '<circle cx="34" cy="44" r="3" fill="#17332b"/><circle cx="56" cy="44" r="3" fill="#17332b"/><path d="M38 55 Q45 61 52 55" stroke="#17332b" stroke-width="3.2" fill="none" stroke-linecap="round"/>';
     const accessories = equippedAccessorySvg(hero);
-    const crown = crownSvg(hero.score, hero.crown_scale);
+    const crown = crownSvg(hero.score, hero.crown_scale, hero.crown_position);
 
     if (hero.avatar_id === "owl") {
       return open + '<ellipse cx="45" cy="63" rx="29" ry="31" fill="' + body + '"/><path d="M21 40 l8-23 13 14 3-14 14-1 9 24" fill="' + dark + '"/><circle cx="34" cy="45" r="13" fill="' + accent + '"/><circle cx="56" cy="45" r="13" fill="' + accent + '"/><circle cx="34" cy="45" r="4" fill="#17332b"/><circle cx="56" cy="45" r="4" fill="#17332b"/><path d="M40 52 l5 8 5-8z" fill="#f4b554"/><path d="M22 64 Q10 76 24 81 M68 64 Q80 76 66 81" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
