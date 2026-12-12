@@ -97,12 +97,18 @@ const elements = {
   signOut: document.querySelector("#signOut"),
   studentName: document.querySelector("#studentName"),
   characterPreview: document.querySelector("#characterPreview"),
-  roomStage: document.querySelector(".room-stage"),
+  roomStage: document.querySelector("#roomStage"),
   roomCharacterPreview: document.querySelector("#roomCharacterPreview"),
   roomOwnedCount: document.querySelector("#roomOwnedCount"),
   roomDecorations: document.querySelector("#roomDecorations"),
+  roomPrevious: document.querySelector("#roomPrevious"),
+  roomNext: document.querySelector("#roomNext"),
+  roomName: document.querySelector("#roomName"),
+  roomIndex: document.querySelector("#roomIndex"),
+  roomStarterItems: document.querySelector("#roomStarterItems"),
   roomEditButton: document.querySelector("#roomEditButton"),
   roomEditHint: document.querySelector("#roomEditHint"),
+  roomInventory: document.querySelector("#roomInventory"),
   roomItemEditor: document.querySelector("#roomItemEditor"),
   roomItemEditorTitle: document.querySelector("#roomItemEditorTitle"),
   roomItemScale: document.querySelector("#roomItemScale"),
@@ -163,6 +169,9 @@ const state = {
   featureFlags: [],
   isAdmin: false,
   roomLayout: {},
+  roomInventoryItems: [],
+  activeRoomId: "main",
+  roomTransitioning: false,
   roomEditing: false,
   roomSelectedId: "",
   roomDrag: null,
@@ -191,6 +200,13 @@ const ROOM_DEFAULT_LAYOUT = Object.freeze({
   moss_rug: { x: 47, y: 18 },
   firefly_lamp: { x: 25, y: 23 }
 });
+const ROOMS = Object.freeze([
+  { id: "quiet", title: "Тихая комната", subtitle: "Место для отдыха и вдохновения" },
+  { id: "main", title: "Основная комната", subtitle: "Первый дом героя" },
+  { id: "ideas", title: "Комната идей", subtitle: "Пока свободна для будущих находок" }
+]);
+const ROOM_IDS = new Set(ROOMS.map(function (room) { return room.id; }));
+const ROOM_CORE_ITEM_IDS = new Set(Object.keys(ROOM_DEFAULT_LAYOUT));
 const ROOM_ITEM_LABELS = Object.freeze({
   window: "Окно",
   wall_art: "Картина с тегами",
@@ -230,7 +246,7 @@ const ROOM_HERO_BEHAVIORS = Object.freeze([
   { id: "rug", label: "отдыхает на коврике", duration: [5600, 7900], weight: 1, itemId: "moss_rug" },
   { id: "sleeping", label: "отдыхает на матрасе", duration: [7000, 9800], weight: 1, itemId: "bed" }
 ]);
-const ROOM_HERO_MOODS = Object.freeze(["🙂", "🤩", "🤔", "😌", "✨", "💪", "💡", "😴"]);
+const ROOM_HERO_MOODS = Object.freeze(["🙂", "🤩", "🤔", "😌", "💪", "💡"]);
 
 function escapeHtml(value) {
   return String(value)
@@ -352,6 +368,8 @@ function setMessage(element, message, success) {
 function showAuth(message) {
   stopRoomHeroBehavior();
   state.student = null;
+  state.roomInventoryItems = [];
+  state.activeRoomId = "main";
   state.featureFlags = [];
   state.isAdmin = false;
   elements.authView.hidden = false;
@@ -573,22 +591,91 @@ function clampRoomValue(value, min, max, fallback) {
   return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
 }
 
-function roomPosition(itemId) {
-  const fallback = ROOM_DEFAULT_LAYOUT[itemId];
-  if (!fallback) return { x: 50, y: 15 };
-  const stored = state.roomLayout && typeof state.roomLayout[itemId] === "object" ? state.roomLayout[itemId] : {};
-  const surface = ROOM_SURFACES[itemId];
+function roomInventoryItemId(item) {
+  return "purchase-" + String(item.purchase_id);
+}
+
+function normalizeRoomLayout(value) {
+  const normalized = { version: 2, rooms: {} };
+  ROOMS.forEach(function (room) {
+    normalized.rooms[room.id] = { items: {} };
+  });
+  if (!value || typeof value !== "object") return normalized;
+
+  if (value.rooms && typeof value.rooms === "object") {
+    ROOMS.forEach(function (room) {
+      const source = value.rooms[room.id];
+      const items = source && typeof source === "object" && source.items && typeof source.items === "object" ? source.items : {};
+      Object.entries(items).forEach(function (entry) {
+        if (entry[1] && typeof entry[1] === "object") normalized.rooms[room.id].items[entry[0]] = { ...entry[1] };
+      });
+    });
+    return normalized;
+  }
+
+  // Сохраняем уже настроенную первую комнату при переходе со старого формата.
+  Object.entries(value).forEach(function (entry) {
+    if (ROOM_CORE_ITEM_IDS.has(entry[0]) && entry[1] && typeof entry[1] === "object") {
+      normalized.rooms.main.items[entry[0]] = { ...entry[1] };
+    }
+  });
+  return normalized;
+}
+
+function roomItems(roomId) {
+  const layout = normalizeRoomLayout(state.roomLayout);
+  return layout.rooms[roomId] ? layout.rooms[roomId].items : {};
+}
+
+function updateRoomItems(roomId, nextItems) {
+  const layout = normalizeRoomLayout(state.roomLayout);
+  layout.rooms[roomId] = { items: nextItems };
+  state.roomLayout = layout;
+}
+
+function roomItemDefinition(itemId, roomId) {
+  if (ROOM_CORE_ITEM_IDS.has(itemId)) {
+    return {
+      id: itemId,
+      label: ROOM_ITEM_LABELS[itemId] || "Предмет",
+      fallback: ROOM_DEFAULT_LAYOUT[itemId],
+      surface: ROOM_SURFACES[itemId],
+      core: true
+    };
+  }
+  const inventoryItem = state.roomInventoryItems.find(function (item) { return roomInventoryItemId(item) === itemId; });
+  if (!inventoryItem) return null;
+  const index = Math.max(0, state.roomInventoryItems.indexOf(inventoryItem));
+  return {
+    id: itemId,
+    label: inventoryItem.title,
+    fallback: { x: 30 + (index * 17) % 45, y: 18 },
+    surface: "floor",
+    inventoryItem: inventoryItem,
+    roomId: roomId
+  };
+}
+
+function roomPosition(itemId, roomId) {
+  const targetRoomId = roomId || state.activeRoomId;
+  const definition = roomItemDefinition(itemId, targetRoomId);
+  if (!definition) return { x: 50, y: 15, scale: 1, rotation: 0, surface: "floor" };
+  const stored = roomItems(targetRoomId)[itemId] || {};
+  const surface = definition.core ? definition.surface : (stored.surface === "wall" ? "wall" : "floor");
   const bounds = ROOM_LAYOUT_BOUNDS[surface];
   return {
-    x: Math.round(clampRoomValue(stored.x, bounds.xMin, bounds.xMax, fallback.x) * 10) / 10,
-    y: Math.round(clampRoomValue(stored.y, bounds.yMin, bounds.yMax, fallback.y) * 10) / 10,
+    x: Math.round(clampRoomValue(stored.x, bounds.xMin, bounds.xMax, definition.fallback.x) * 10) / 10,
+    y: Math.round(clampRoomValue(stored.y, bounds.yMin, bounds.yMax, definition.fallback.y) * 10) / 10,
     scale: Math.round(clampRoomValue(stored.scale, 0.55, 1.55, 1) * 100) / 100,
-    rotation: Math.round(clampRoomValue(stored.rotation, -180, 180, 0))
+    rotation: Math.round(clampRoomValue(stored.rotation, -180, 180, 0)),
+    surface: surface
   };
 }
 
 function roomHeroItemExists(itemId) {
-  return !itemId || Boolean(elements.roomStage && elements.roomStage.querySelector('[data-room-item="' + itemId + '"]'));
+  if (!itemId) return true;
+  if (state.activeRoomId !== "main" && ROOM_CORE_ITEM_IDS.has(itemId)) return false;
+  return Boolean(elements.roomStage && elements.roomStage.querySelector('[data-room-item="' + itemId + '"]'));
 }
 
 function roomHeroTarget(behaviorId) {
@@ -600,7 +687,7 @@ function roomHeroTarget(behaviorId) {
   const clamp = function (value, min, max) { return Math.max(min, Math.min(max, value)); };
 
   // Во время работы герой занимает стул, а не поверхность стола.
-  if (behaviorId === "working") return { x: clamp(chair.x + 2, 14, 86), y: clamp(chair.y + 3, 8, 28) };
+  if (behaviorId === "working") return { x: clamp(chair.x + 8, 14, 86), y: clamp(chair.y + 3, 8, 28) };
   if (behaviorId === "window") return { x: clamp(windowPosition.x + 11, 14, 86), y: 13 };
   if (behaviorId === "rug") return { x: rug.x, y: clamp(rug.y + 5, 10, 30) };
   // Подушка расположена с левой стороны матраса: голова героя ложится к ней.
@@ -622,6 +709,7 @@ function applyRoomHeroBehavior(behaviorId) {
   hero.style.setProperty("--hero-y", target.y + "%");
   hero.setAttribute("aria-label", "Герой " + current.label);
   elements.roomStage.classList.toggle("is-hero-at-computer", current.id === "working");
+  if (current.id === "working" || current.id === "sleeping") applyRoomHeroMood("");
 }
 
 function applyRoomHeroMood(mood) {
@@ -645,9 +733,13 @@ function stopRoomHeroMood() {
 
 function scheduleRoomHeroMood() {
   if (!state.roomHero.running || !state.student || document.hidden) return;
-  const wait = 6200 + Math.round(Math.random() * 10500);
+  const wait = 20000 + Math.round(Math.random() * 22000);
   state.roomHero.moodTimer = window.setTimeout(function () {
     if (!state.roomHero.running || document.hidden) return;
+    if (["working", "sleeping"].includes(state.roomHero.behavior) || state.roomEditing || state.roomTransitioning) {
+      scheduleRoomHeroMood();
+      return;
+    }
     const mood = ROOM_HERO_MOODS[Math.floor(Math.random() * ROOM_HERO_MOODS.length)];
     applyRoomHeroMood(mood);
     state.roomHero.moodClearTimer = window.setTimeout(function () {
@@ -702,11 +794,12 @@ function startRoomHeroBehavior() {
 
 function renderRoomItemEditor() {
   const itemId = state.roomSelectedId;
-  const visible = state.roomEditing && Boolean(ROOM_DEFAULT_LAYOUT[itemId]);
+  const definition = roomItemDefinition(itemId, state.activeRoomId);
+  const visible = state.roomEditing && Boolean(definition);
   elements.roomItemEditor.hidden = !visible;
   if (!visible) return;
   const position = roomPosition(itemId);
-  elements.roomItemEditorTitle.textContent = ROOM_ITEM_LABELS[itemId] || "Предмет";
+  elements.roomItemEditorTitle.textContent = definition.label;
   elements.roomItemScale.value = String(Math.round(position.scale * 100));
   elements.roomItemScaleValue.textContent = Math.round(position.scale * 100) + "%";
   elements.roomItemRotation.value = String(position.rotation);
@@ -734,41 +827,56 @@ function applyRoomLayout() {
   applyRoomHeroBehavior(state.roomEditing ? "idle" : state.roomHero.behavior);
 }
 
-function updateRoomPosition(itemId, x, y) {
-  const surface = ROOM_SURFACES[itemId];
-  if (!surface) return;
+function updateRoomItem(itemId, patch) {
+  const definition = roomItemDefinition(itemId, state.activeRoomId);
+  if (!definition) return;
   const current = roomPosition(itemId);
+  const surface = definition.core ? definition.surface : (patch.surface === "wall" ? "wall" : current.surface);
   const bounds = ROOM_LAYOUT_BOUNDS[surface];
-  state.roomLayout = { ...state.roomLayout, [itemId]: {
-    x: Math.round(clampRoomValue(x, bounds.xMin, bounds.xMax, current.x) * 10) / 10,
-    y: Math.round(clampRoomValue(y, bounds.yMin, bounds.yMax, current.y) * 10) / 10,
+  const items = { ...roomItems(state.activeRoomId) };
+  items[itemId] = {
+    x: Math.round(clampRoomValue(patch.x, bounds.xMin, bounds.xMax, current.x) * 10) / 10,
+    y: Math.round(clampRoomValue(patch.y, bounds.yMin, bounds.yMax, current.y) * 10) / 10,
+    scale: Math.round(clampRoomValue(patch.scale, 0.55, 1.55, current.scale) * 100) / 100,
+    rotation: Math.round(clampRoomValue(patch.rotation, -180, 180, current.rotation)),
+    surface: surface
+  };
+  updateRoomItems(state.activeRoomId, items);
+}
+
+function updateRoomPosition(itemId, x, y) {
+  const current = roomPosition(itemId);
+  updateRoomItem(itemId, {
+    x: x,
+    y: y,
     scale: current.scale,
-    rotation: current.rotation
-  } };
+    rotation: current.rotation,
+    surface: current.surface
+  });
   applyRoomLayout();
 }
 
 function updateRoomScale(itemId, scale) {
-  if (!ROOM_SURFACES[itemId]) return;
   const current = roomPosition(itemId);
-  state.roomLayout = { ...state.roomLayout, [itemId]: {
+  updateRoomItem(itemId, {
     x: current.x,
     y: current.y,
-    scale: Math.round(clampRoomValue(scale, 0.55, 1.55, current.scale) * 100) / 100,
-    rotation: current.rotation
-  } };
+    scale: scale,
+    rotation: current.rotation,
+    surface: current.surface
+  });
   applyRoomLayout();
 }
 
 function updateRoomRotation(itemId, rotation) {
-  if (!ROOM_SURFACES[itemId]) return;
   const current = roomPosition(itemId);
-  state.roomLayout = { ...state.roomLayout, [itemId]: {
+  updateRoomItem(itemId, {
     x: current.x,
     y: current.y,
     scale: current.scale,
-    rotation: Math.round(clampRoomValue(rotation, -180, 180, current.rotation))
-  } };
+    rotation: rotation,
+    surface: current.surface
+  });
   applyRoomLayout();
 }
 
@@ -785,7 +893,7 @@ function startRoomDrag(event) {
   const target = event.target.closest("[data-room-item]");
   if (!target || !elements.roomStage.contains(target)) return;
   const itemId = target.dataset.roomItem;
-  if (!ROOM_SURFACES[itemId]) return;
+  if (!roomItemDefinition(itemId, state.activeRoomId)) return;
   event.preventDefault();
   state.roomSelectedId = itemId;
   const point = roomPointFromEvent(event);
@@ -824,10 +932,18 @@ async function saveRoomLayout() {
   state.roomSaving = true;
   elements.roomEditButton.disabled = true;
   setMessage(elements.roomLayoutMessage, "Сохраняю расстановку…", true);
-  const payload = {};
-  Object.keys(ROOM_DEFAULT_LAYOUT).forEach(function (itemId) {
-    const position = roomPosition(itemId);
-    payload[itemId] = { x: position.x, y: position.y, scale: position.scale, rotation: position.rotation };
+  const payload = { version: 2, rooms: {} };
+  ROOMS.forEach(function (room) {
+    const itemIds = new Set(Object.keys(roomItems(room.id)));
+    if (room.id === "main") Object.keys(ROOM_DEFAULT_LAYOUT).forEach(function (itemId) { itemIds.add(itemId); });
+    const items = {};
+    itemIds.forEach(function (itemId) {
+      const definition = roomItemDefinition(itemId, room.id);
+      if (!definition || (room.id !== "main" && definition.core)) return;
+      const position = roomPosition(itemId, room.id);
+      items[itemId] = { x: position.x, y: position.y, scale: position.scale, rotation: position.rotation, surface: position.surface };
+    });
+    payload.rooms[room.id] = { items: items };
   });
   const result = await state.client.rpc("student_update_room_layout", { p_room_layout: payload });
   state.roomSaving = false;
@@ -837,7 +953,7 @@ async function saveRoomLayout() {
     setMessage(elements.roomLayoutMessage, "Не удалось сохранить интерьер: " + result.error.message + " Отправь это сообщение преподавателю.");
     return;
   }
-  state.roomLayout = result.data && typeof result.data === "object" ? result.data : payload;
+  state.roomLayout = normalizeRoomLayout(result.data && typeof result.data === "object" ? result.data : payload);
   if (state.student) state.student.room_layout = state.roomLayout;
   state.roomEditing = false;
   state.roomSelectedId = "";
@@ -875,28 +991,125 @@ function roomDecorationVisual(item, kind, fallback) {
     : '<span aria-hidden="true">' + fallback + '</span>';
 }
 
-function renderRoom(items) {
-  const owned = items.filter(function (item) {
-    return item.category === "home_decoration" && Number(item.already_purchased || 0) > 0;
-  });
-  const slots = [
-    { x: "9%", y: "57%" }, { x: "73%", y: "64%" }, { x: "42%", y: "65%" },
-    { x: "83%", y: "48%" }, { x: "24%", y: "49%" }, { x: "57%", y: "46%" }
-  ];
-  elements.roomOwnedCount.textContent = owned.length + " " + (owned.length === 1 ? "украшение" : owned.length < 5 ? "украшения" : "украшений");
-  elements.roomDecorations.innerHTML = owned.map(function (item, index) {
-    const position = slots[index % slots.length];
+function findRoomForInventoryItem(itemId) {
+  return ROOMS.find(function (room) { return Boolean(roomItems(room.id)[itemId]); }) || null;
+}
+
+function renderRoomInventory() {
+  const movable = state.roomInventoryItems.filter(function (item) { return roomDecorationKind(item) === "generic"; });
+  elements.roomInventory.hidden = !state.roomEditing;
+  if (!state.roomEditing) return;
+  if (!movable.length) {
+    elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь интерьера</span><small>Новые предметы из лавки появятся здесь.</small></div>';
+    return;
+  }
+  elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь интерьера</span><small>Добавь предмет в эту комнату или перенеси его между комнатами.</small></div><div class="room-inventory__list">' + movable.map(function (item) {
+    const itemId = roomInventoryItemId(item);
+    const room = findRoomForInventoryItem(itemId);
+    const inCurrentRoom = room && room.id === state.activeRoomId;
+    const imageUrl = getAccessoryImageUrl(item);
+    const visual = imageUrl ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />' : '<span aria-hidden="true">⌂</span>';
+    const action = inCurrentRoom ? "Убрать в инвентарь" : room ? "Перенести сюда" : "Поставить в комнату";
+    return '<article class="room-inventory__item' + (inCurrentRoom ? ' is-in-room' : '') + '"><span class="room-inventory__visual">' + visual + '</span><div><strong>' + escapeHtml(item.title) + '</strong><small>' + (room ? (inCurrentRoom ? "Уже в этой комнате" : "Сейчас: " + escapeHtml(room.title)) : "Пока не размещён") + '</small></div><button type="button" data-room-inventory-item="' + itemId + '">' + action + '</button></article>';
+  }).join("") + '</div>';
+}
+
+function placeInventoryItem(itemId) {
+  const item = state.roomInventoryItems.find(function (candidate) { return roomInventoryItemId(candidate) === itemId; });
+  if (!item) return;
+  const currentRoom = findRoomForInventoryItem(itemId);
+  if (currentRoom && currentRoom.id === state.activeRoomId) {
+    const items = { ...roomItems(state.activeRoomId) };
+    delete items[itemId];
+    updateRoomItems(state.activeRoomId, items);
+    state.roomSelectedId = "";
+  } else {
+    if (currentRoom) {
+      const oldItems = { ...roomItems(currentRoom.id) };
+      delete oldItems[itemId];
+      updateRoomItems(currentRoom.id, oldItems);
+    }
+    const items = { ...roomItems(state.activeRoomId) };
+    const index = Object.keys(items).filter(function (key) { return !ROOM_CORE_ITEM_IDS.has(key); }).length;
+    items[itemId] = { x: 30 + (index * 17) % 45, y: 18, scale: 1, rotation: 0, surface: "floor" };
+    updateRoomItems(state.activeRoomId, items);
+    state.roomSelectedId = itemId;
+  }
+  renderRoom();
+}
+
+function renderRoomNavigation() {
+  const index = ROOMS.findIndex(function (room) { return room.id === state.activeRoomId; });
+  const room = ROOMS[index] || ROOMS[0];
+  const previous = ROOMS[(index + ROOMS.length - 1) % ROOMS.length];
+  const next = ROOMS[(index + 1) % ROOMS.length];
+  elements.roomStage.dataset.roomId = room.id;
+  elements.roomStage.setAttribute("aria-label", room.title);
+  elements.roomName.textContent = room.title;
+  elements.roomIndex.textContent = (index + 1) + " / " + ROOMS.length;
+  elements.roomStarterItems.hidden = room.id !== "main";
+  elements.roomPrevious.setAttribute("aria-label", "Перейти в комнату «" + previous.title + "»");
+  elements.roomNext.setAttribute("aria-label", "Перейти в комнату «" + next.title + "»");
+  elements.roomPrevious.disabled = state.roomEditing || state.roomTransitioning;
+  elements.roomNext.disabled = state.roomEditing || state.roomTransitioning;
+}
+
+function renderRoom() {
+  const pinned = state.activeRoomId === "main"
+    ? state.roomInventoryItems.filter(function (item) { return roomDecorationKind(item) !== "generic"; })
+    : [];
+  const placed = Object.keys(roomItems(state.activeRoomId))
+    .filter(function (itemId) { return !ROOM_CORE_ITEM_IDS.has(itemId); })
+    .map(function (itemId) {
+      const item = state.roomInventoryItems.find(function (candidate) { return roomInventoryItemId(candidate) === itemId; });
+      return item ? { item: item, itemId: itemId, kind: "generic" } : null;
+    })
+    .filter(Boolean);
+  const activeCount = pinned.length + placed.length;
+  elements.roomOwnedCount.textContent = activeCount + " " + (activeCount === 1 ? "предмет" : activeCount < 5 ? "предмета" : "предметов");
+  const pinnedMarkup = pinned.map(function (item, index) {
     const kind = roomDecorationKind(item);
     const configuration = ROOM_DECORATION_CONFIG[kind];
-    const fallback = ["✦", "☘", "☁", "✿", "⌘", "☀"][index % 6];
-    const visual = roomDecorationVisual(item, kind, fallback);
-    const placement = kind === "generic" ? ' style="--room-x:' + position.x + ';--room-y:' + position.y + '"' : "";
-    const editable = configuration
-      ? ' data-room-item="' + configuration.itemId + '" data-room-surface="' + configuration.surface + '" aria-label="' + escapeHtml(item.title) + '"'
-      : "";
-    return '<div class="room-decoration room-decoration--' + kind + '"' + placement + editable + ' title="' + escapeHtml(item.title) + '">' + visual + '</div>';
+    const visual = roomDecorationVisual(item, kind, "✦");
+    return '<div class="room-decoration room-decoration--' + kind + '" data-room-item="' + configuration.itemId + '" data-room-surface="' + configuration.surface + '" aria-label="' + escapeHtml(item.title) + '" title="' + escapeHtml(item.title) + '">' + visual + '</div>';
   }).join("");
+  const placedMarkup = placed.map(function (entry, index) {
+    const position = roomPosition(entry.itemId);
+    const visual = roomDecorationVisual(entry.item, "generic", ["⌂", "✿", "☀", "☕", "✦"][index % 5]);
+    return '<div class="room-decoration room-decoration--generic" data-room-item="' + entry.itemId + '" data-room-surface="' + position.surface + '" aria-label="' + escapeHtml(entry.item.title) + '" title="' + escapeHtml(entry.item.title) + '">' + visual + '</div>';
+  }).join("");
+  elements.roomDecorations.innerHTML = pinnedMarkup + placedMarkup;
+  renderRoomNavigation();
   applyRoomLayout();
+  renderRoomInventory();
+}
+
+function changeRoom(direction) {
+  if (state.roomEditing || state.roomTransitioning) return;
+  const currentIndex = ROOMS.findIndex(function (room) { return room.id === state.activeRoomId; });
+  const nextIndex = (currentIndex + direction + ROOMS.length) % ROOMS.length;
+  state.roomTransitioning = true;
+  stopRoomHeroBehavior();
+  state.roomHero.behavior = "walking";
+  state.roomHero.target = { x: direction > 0 ? 116 : -16, y: 11 };
+  applyRoomHeroBehavior("walking");
+  renderRoomNavigation();
+  window.setTimeout(function () {
+    state.activeRoomId = ROOMS[nextIndex].id;
+    state.roomHero.behavior = "walking";
+    state.roomHero.target = { x: direction > 0 ? -16 : 116, y: 11 };
+    renderRoom();
+    void elements.roomCharacterPreview.offsetWidth;
+    window.requestAnimationFrame(function () {
+      state.roomHero.target = { x: 49, y: 11 };
+      applyRoomHeroBehavior("idle");
+    });
+    window.setTimeout(function () {
+      state.roomTransitioning = false;
+      renderRoomNavigation();
+      startRoomHeroBehavior();
+    }, 1100);
+  }, 760);
 }
 
 function renderShopClassic(items, walletBalance) {
@@ -927,7 +1140,7 @@ function renderShopBeta(items, walletBalance) {
 
 function renderShop(items) {
   state.shopItems = items;
-  renderRoom(items);
+  renderRoom();
   if (!items.length) {
     elements.shopTabs.hidden = true;
     elements.shopList.innerHTML = '<article class="shop-placeholder"><span>✦</span><div><strong>Лавка готовится к открытию</strong><p>Здесь появятся скины, одежда и дополнительные награды от преподавателя.</p></div></article>';
@@ -945,6 +1158,17 @@ async function loadShop() {
     return;
   }
   renderShop(result.data || []);
+}
+
+async function loadRoomInventory() {
+  const result = await state.client.rpc("student_room_inventory");
+  if (result.error) {
+    console.error("Не удалось загрузить инвентарь комнаты:", result.error);
+    setMessage(elements.roomLayoutMessage, "Не удалось загрузить предметы комнаты: " + result.error.message + " Отправь это сообщение преподавателю.");
+    return;
+  }
+  state.roomInventoryItems = result.data || [];
+  renderRoom();
 }
 
 async function buyShopItem(itemId) {
@@ -969,7 +1193,7 @@ async function buyShopItem(itemId) {
 
   const purchase = result.data && result.data[0];
   if (purchase) state.student.wallet_balance = Number(purchase.wallet_balance);
-  await Promise.all([loadShop(), loadAccessoryInventory()]);
+  await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory()]);
   setMessage(
     elements.shopMessage,
     purchase?.status === "requested"
@@ -1066,7 +1290,7 @@ async function submitCustomAccessory(event) {
 
   const purchase = result.data && result.data[0];
   if (purchase) state.student.wallet_balance = Number(purchase.wallet_balance);
-  await Promise.all([loadShop(), loadAccessoryInventory()]);
+  await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory()]);
   closeCustomAccessoryDialog();
   setMessage(elements.shopMessage, "Заявка на свой аксессуар отправлена. Она появится в инвентаре после одобрения преподавателем.", true);
 }
@@ -1081,7 +1305,8 @@ async function loadStudent() {
   state.selectedColor = student.color;
   state.selectedCrownPosition = normalizeCrownPosition(student.crown_position);
   state.selectedCrownScale = normalizeCrownScale(student.crown_scale);
-  state.roomLayout = student.room_layout && typeof student.room_layout === "object" ? student.room_layout : {};
+  state.roomLayout = normalizeRoomLayout(student.room_layout);
+  state.activeRoomId = "main";
   state.appearanceDirty = false;
   renderStudent();
 }
@@ -1151,7 +1376,7 @@ async function routeSession() {
     elements.signOut.hidden = false;
     elements.teacherPanelLink.hidden = !state.isAdmin;
     elements.betaBanner.hidden = !hasVisibleBetaFeature();
-    await Promise.all([loadShop(), loadAccessoryInventory()]);
+    await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory()]);
     startRoomHeroBehavior();
   } catch (error) {
     await state.client.auth.signOut({ scope: "local" });
@@ -1269,7 +1494,7 @@ async function connect() {
           // loading; otherwise an old form snapshot could briefly return to fox.
           state.student = { ...state.student, ...payload.new };
           if (!state.roomEditing && payload.new.room_layout && typeof payload.new.room_layout === "object") {
-            state.roomLayout = payload.new.room_layout;
+            state.roomLayout = normalizeRoomLayout(payload.new.room_layout);
           }
           if (!state.appearanceDirty) {
             state.selectedAvatar = payload.new.avatar_id;
@@ -1278,7 +1503,7 @@ async function connect() {
             state.selectedCrownScale = normalizeCrownScale(payload.new.crown_scale);
           }
           renderStudent();
-          Promise.all([loadAccessoryInventory(), loadShop()]);
+          Promise.all([loadAccessoryInventory(), loadShop(), loadRoomInventory()]);
         }
       })
       .subscribe();
@@ -1317,6 +1542,12 @@ function wireEvents() {
     renderStudent();
   });
   elements.roomEditButton.addEventListener("click", toggleRoomEditing);
+  elements.roomPrevious.addEventListener("click", function () { changeRoom(-1); });
+  elements.roomNext.addEventListener("click", function () { changeRoom(1); });
+  elements.roomInventory.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-room-inventory-item]");
+    if (button && !button.disabled) placeInventoryItem(button.dataset.roomInventoryItem);
+  });
   elements.roomStage.addEventListener("pointerdown", startRoomDrag);
   elements.roomStage.addEventListener("pointermove", moveRoomDrag);
   elements.roomStage.addEventListener("pointerup", endRoomDrag);

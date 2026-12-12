@@ -8,7 +8,7 @@
     <link rel="icon" href="favicon.svg?v=forest-v1" type="image/svg+xml" />
     <title>Личный кабинет · Лес открытий</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="account.css?v=room-hero-v2-20261212" />
+    <link rel="stylesheet" href="account.css?v=multi-room-v1-20261212" />
   </head>
   <body class="account-page">
     <header class="account-header">
@@ -89,23 +89,27 @@
               <button class="room-edit-button" id="roomEditButton" type="button" aria-pressed="false">Настроить интерьер</button>
             </div>
           </div>
-          <div class="room-stage" aria-label="Комната героя">
+          <div class="room-stage" id="roomStage" data-room-id="main" aria-label="Основная комната героя">
+            <button class="room-navigation room-navigation--previous" id="roomPrevious" type="button" aria-label="Перейти в предыдущую комнату">←</button>
+            <div class="room-stage__room-title" aria-live="polite"><strong id="roomName">Основная комната</strong><span id="roomIndex">1 / 3</span></div>
+            <button class="room-navigation room-navigation--next" id="roomNext" type="button" aria-label="Перейти в следующую комнату">→</button>
             <div class="room-stage__wall" aria-hidden="true"></div>
-            <div class="room-stage__window" data-room-item="window" data-room-surface="wall" aria-label="Окно"><span></span><i></i></div>
-            <div class="room-stage__wall-art" data-room-item="wall_art" data-room-surface="wall" aria-label="Картина с тегами">&lt;/&gt;</div>
+            <div class="room-stage__window" data-room-core data-room-item="window" data-room-surface="wall" aria-label="Окно"><span></span><i></i></div>
+            <div class="room-stage__wall-art" data-room-core data-room-item="wall_art" data-room-surface="wall" aria-label="Картина с тегами">&lt;/&gt;</div>
             <div class="room-stage__floor" aria-hidden="true"></div>
 
-            <div class="room-bed" data-room-item="bed" data-room-surface="floor" aria-label="Матрас на полу — место для отдыха">
+            <div class="room-bed" data-room-core data-room-item="bed" data-room-surface="floor" aria-label="Матрас на полу — место для отдыха">
               <span class="room-bed__pillow"></span><span class="room-bed__mattress"></span><span class="room-bed__blanket"></span>
             </div>
-            <div class="room-computer" data-room-item="computer" data-room-surface="floor" aria-label="Старый компьютер и периферия">
+            <div class="room-computer" data-room-core data-room-item="computer" data-room-surface="floor" aria-label="Старый компьютер и периферия">
               <span class="room-computer__desk"></span><span class="room-computer__monitor"><i></i></span><span class="room-computer__tower"></span><span class="room-computer__keyboard"></span>
             </div>
-            <div class="room-chair" data-room-item="chair" data-room-surface="floor" aria-label="Табуретка у компьютера"><span></span><i></i></div>
+            <div class="room-chair" data-room-core data-room-item="chair" data-room-surface="floor" aria-label="Табуретка у компьютера"><span></span><i></i></div>
             <div class="room-character-preview" id="roomCharacterPreview" aria-label="Герой в своей комнате"></div>
             <div class="room-decorations" id="roomDecorations" aria-live="polite"></div>
           </div>
           <p class="room-edit-hint" id="roomEditHint" hidden>Перетаскивайте предметы по комнате. Выберите предмет, чтобы изменить его размер или поворот.</p>
+          <section class="room-inventory" id="roomInventory" hidden aria-label="Инвентарь интерьера"></section>
           <div class="room-item-editor" id="roomItemEditor" hidden>
             <div>
               <span>Настройка предмета</span>
@@ -126,7 +130,7 @@
           </div>
           <p class="form-message room-layout-message" id="roomLayoutMessage" role="status" aria-live="polite"></p>
           <div class="room-card__footer">
-            <div class="room-starter-items"><span>🛏 Матрас</span><span>🖥 Старый ПК</span><span>🪑 Табуретка</span></div>
+            <div class="room-starter-items" id="roomStarterItems"><span>🛏 Матрас</span><span>🖥 Старый ПК</span><span>🪑 Табуретка</span></div>
           </div>
         </section>
 
@@ -263,6 +267,6 @@
     </dialog>
 
     <script src="app.config.js"></script>
-    <script type="module" src="js/account.js?v=room-hero-v2-20261212"></script>
+    <script type="module" src="js/account.js?v=multi-room-v1-20261212"></script>
   </body>
 </html>
