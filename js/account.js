@@ -171,6 +171,9 @@ const state = {
     behavior: "idle",
     target: { x: 49, y: 11 },
     timer: null,
+    moodTimer: null,
+    moodClearTimer: null,
+    mood: "",
     running: false
   }
 };
@@ -227,6 +230,7 @@ const ROOM_HERO_BEHAVIORS = Object.freeze([
   { id: "rug", label: "отдыхает на коврике", duration: [5600, 7900], weight: 1, itemId: "moss_rug" },
   { id: "sleeping", label: "отдыхает на матрасе", duration: [7000, 9800], weight: 1, itemId: "bed" }
 ]);
+const ROOM_HERO_MOODS = Object.freeze(["🙂", "🤩", "🤔", "😌", "✨", "💪", "💡", "😴"]);
 
 function escapeHtml(value) {
   return String(value)
@@ -589,16 +593,18 @@ function roomHeroItemExists(itemId) {
 
 function roomHeroTarget(behaviorId) {
   const target = state.roomHero.target || { x: 49, y: 11 };
-  const computer = roomPosition("computer");
+  const chair = roomPosition("chair");
   const windowPosition = roomPosition("window");
   const rug = roomPosition("moss_rug");
   const bed = roomPosition("bed");
   const clamp = function (value, min, max) { return Math.max(min, Math.min(max, value)); };
 
-  if (behaviorId === "working") return { x: clamp(computer.x - 7, 14, 86), y: clamp(computer.y + 2, 12, 34) };
+  // Во время работы герой занимает стул, а не поверхность стола.
+  if (behaviorId === "working") return { x: clamp(chair.x + 2, 14, 86), y: clamp(chair.y + 3, 8, 28) };
   if (behaviorId === "window") return { x: clamp(windowPosition.x + 11, 14, 86), y: 13 };
   if (behaviorId === "rug") return { x: rug.x, y: clamp(rug.y + 5, 10, 30) };
-  if (behaviorId === "sleeping") return { x: bed.x, y: clamp(bed.y + 7, 10, 30) };
+  // Подушка расположена с левой стороны матраса: голова героя ложится к ней.
+  if (behaviorId === "sleeping") return { x: clamp(bed.x - 8, 14, 86), y: clamp(bed.y + 6, 10, 30) };
   if (behaviorId === "walking" || behaviorId === "jumping" || behaviorId === "stretching") return target;
   return { x: 49, y: 11 };
 }
@@ -618,9 +624,43 @@ function applyRoomHeroBehavior(behaviorId) {
   elements.roomStage.classList.toggle("is-hero-at-computer", current.id === "working");
 }
 
+function applyRoomHeroMood(mood) {
+  const hero = elements.roomCharacterPreview;
+  if (!hero) return;
+  state.roomHero.mood = mood || "";
+  if (state.roomHero.mood) {
+    hero.dataset.mood = state.roomHero.mood;
+  } else {
+    delete hero.dataset.mood;
+  }
+}
+
+function stopRoomHeroMood() {
+  if (state.roomHero.moodTimer) window.clearTimeout(state.roomHero.moodTimer);
+  if (state.roomHero.moodClearTimer) window.clearTimeout(state.roomHero.moodClearTimer);
+  state.roomHero.moodTimer = null;
+  state.roomHero.moodClearTimer = null;
+  applyRoomHeroMood("");
+}
+
+function scheduleRoomHeroMood() {
+  if (!state.roomHero.running || !state.student || document.hidden) return;
+  const wait = 6200 + Math.round(Math.random() * 10500);
+  state.roomHero.moodTimer = window.setTimeout(function () {
+    if (!state.roomHero.running || document.hidden) return;
+    const mood = ROOM_HERO_MOODS[Math.floor(Math.random() * ROOM_HERO_MOODS.length)];
+    applyRoomHeroMood(mood);
+    state.roomHero.moodClearTimer = window.setTimeout(function () {
+      applyRoomHeroMood("");
+    }, 3200 + Math.round(Math.random() * 1800));
+    scheduleRoomHeroMood();
+  }, wait);
+}
+
 function stopRoomHeroBehavior() {
   if (state.roomHero.timer) window.clearTimeout(state.roomHero.timer);
   state.roomHero.timer = null;
+  stopRoomHeroMood();
   state.roomHero.running = false;
 }
 
@@ -657,6 +697,7 @@ function startRoomHeroBehavior() {
   state.roomHero.running = true;
   applyRoomHeroBehavior("idle");
   state.roomHero.timer = window.setTimeout(nextRoomHeroBehavior, 1800 + Math.round(Math.random() * 1700));
+  scheduleRoomHeroMood();
 }
 
 function renderRoomItemEditor() {
