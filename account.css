@@ -146,8 +146,40 @@
 .room-chair i { position: absolute; top: 31px; left: 13px; width: 37px; height: 22px; border-radius: 4px; background: #b38454; box-shadow: inset 0 -6px 0 #895f40; }
 .room-chair::before, .room-chair::after { position: absolute; top: 51px; width: 8px; height: 43px; background: #724d35; content: ""; }
 .room-chair::before { left: 16px; transform: rotate(7deg); } .room-chair::after { right: 14px; transform: rotate(-7deg); }
-.room-character-preview { position: absolute; bottom: 43px; left: 41%; z-index: 4; width: 132px; height: 171px; display: grid; place-items: end center; pointer-events: none; }
-.room-character-preview svg { width: 126px; max-height: 164px; overflow: visible; filter: drop-shadow(0 12px 5px rgba(30, 73, 42, .22)); }
+.room-character-preview { position: absolute; bottom: var(--hero-y, 11%); left: var(--hero-x, 49%); z-index: 4; width: 132px; height: 171px; display: grid; place-items: end center; pointer-events: none; transform: translateX(-50%); transition: left 1.15s cubic-bezier(.25,.8,.25,1), bottom 1.15s cubic-bezier(.25,.8,.25,1), transform .38s ease, opacity .25s ease; }
+.room-character-preview svg { width: 126px; max-height: 164px; overflow: visible; filter: drop-shadow(0 12px 5px rgba(30, 73, 42, .22)); transform-origin: 50% 89%; animation: roomHeroIdle 3.3s ease-in-out infinite; }
+.room-character-preview::after { position: absolute; z-index: 2; display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; color: #2f6249; background: rgba(255,253,238,.92); box-shadow: 0 3px 8px rgba(48, 80, 46, .17); font-size: 15px; font-weight: 900; opacity: 0; transform: scale(.7); }
+.room-character-preview.room-hero--working { z-index: 4; width: 112px; height: 142px; }
+.room-character-preview.room-hero--working svg { width: 101px; animation: roomHeroTyping 1.05s steps(2, end) infinite; }
+.room-character-preview.room-hero--working::after { right: -3px; bottom: 30px; content: "⌨"; opacity: 1; transform: scale(1); animation: roomHeroBubble 1.05s ease-in-out infinite alternate; }
+.room-character-preview.room-hero--walking svg { animation: roomHeroWalk .64s ease-in-out infinite alternate; }
+.room-character-preview.room-hero--jumping svg { animation: roomHeroJump .9s cubic-bezier(.34,.02,.35,1) infinite; }
+.room-character-preview.room-hero--stretching svg { animation: roomHeroStretch 2.15s ease-in-out infinite; }
+.room-character-preview.room-hero--looking svg { animation: roomHeroLook 2.8s ease-in-out infinite; }
+.room-character-preview.room-hero--looking::after, .room-character-preview.room-hero--window::after { top: 21px; right: -5px; content: "✦"; opacity: 1; transform: scale(1); animation: roomHeroBubble 1.9s ease-in-out infinite alternate; }
+.room-character-preview.room-hero--window svg { animation: roomHeroWindow 2.8s ease-in-out infinite; }
+.room-character-preview.room-hero--rug { width: 118px; height: 135px; }
+.room-character-preview.room-hero--rug svg { width: 103px; animation: roomHeroRug 3.2s ease-in-out infinite; }
+.room-character-preview.room-hero--sleeping { width: 151px; height: 118px; }
+.room-character-preview.room-hero--sleeping svg { width: 104px; animation: roomHeroSleep 3.6s ease-in-out infinite; }
+.room-character-preview.room-hero--sleeping::after { top: 4px; right: 3px; width: 34px; height: 26px; content: "z z"; opacity: 1; color: #6d74a5; font-size: 10px; letter-spacing: -1px; transform: scale(1); animation: roomHeroSleepBubble 2.2s ease-in-out infinite; }
+.room-stage.is-hero-at-computer .room-computer { z-index: 3; }
+.room-stage.is-editing .room-character-preview { opacity: .2; }
+.room-stage.is-editing .room-character-preview svg { animation: none; }
+@keyframes roomHeroIdle { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
+@keyframes roomHeroTyping { 0%, 100% { transform: translateY(10px) scale(.78) rotate(-5deg); } 50% { transform: translateY(7px) scale(.79) rotate(-3deg); } }
+@keyframes roomHeroWalk { from { transform: translateX(-7px) translateY(2px) rotate(-5deg); } to { transform: translateX(7px) translateY(-3px) rotate(5deg); } }
+@keyframes roomHeroJump { 0%, 100% { transform: translateY(0) scale(1, 1); } 20% { transform: translateY(4px) scale(1.08, .91); } 55% { transform: translateY(-31px) scale(.93, 1.08) rotate(4deg); } 75% { transform: translateY(-8px) scale(1.02, .96); } }
+@keyframes roomHeroStretch { 0%, 100% { transform: rotate(0) scale(1); } 35% { transform: translateY(-7px) rotate(-8deg) scale(1.05, .95); } 65% { transform: translateY(-7px) rotate(8deg) scale(1.05, .95); } }
+@keyframes roomHeroLook { 0%, 100% { transform: rotate(-4deg) translateX(-4px); } 46% { transform: rotate(5deg) translateX(6px); } 70% { transform: rotate(3deg) translateX(4px); } }
+@keyframes roomHeroWindow { 0%, 100% { transform: rotate(-7deg) translateX(-4px); } 50% { transform: rotate(-1deg) translateX(3px) translateY(-4px); } }
+@keyframes roomHeroRug { 0%, 100% { transform: translateY(12px) scale(.78); } 50% { transform: translateY(9px) scale(.8, .76); } }
+@keyframes roomHeroSleep { 0%, 100% { transform: translateY(22px) rotate(78deg) scale(.72); } 50% { transform: translateY(21px) rotate(78deg) scale(.75, .69); } }
+@keyframes roomHeroBubble { from { transform: translateY(2px) scale(.92); } to { transform: translateY(-3px) scale(1.05); } }
+@keyframes roomHeroSleepBubble { 0%, 100% { transform: translate(0, 4px) scale(.85); opacity: .62; } 55% { transform: translate(7px, -8px) scale(1.08); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .room-character-preview, .room-character-preview svg, .room-character-preview::after { transition: none; animation: none; }
+}
 .room-decorations { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .room-decoration { position: absolute; bottom: var(--room-y); left: var(--room-x); width: 51px; height: 51px; display: grid; place-items: center; overflow: hidden; border: 2px solid rgba(255,255,255,.75); border-radius: 15px; color: #4c7a58; background: #f1ecd4; box-shadow: 0 6px 0 rgba(55, 84, 51, .16), 0 11px 15px rgba(45, 72, 46, .14); transform: translate(-50%, 50%) rotate(-4deg); }
 .room-decoration:nth-child(even) { transform: translate(-50%, 50%) rotate(5deg); background: #e6f0dd; }
@@ -289,7 +321,7 @@
   .room-card__footer p { text-align: left; }
   .room-computer { transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(.85) scale(var(--room-scale, 1)); transform-origin: center; }
   .room-bed { transform: translate(-50%, 50%) rotate(-3deg) rotate(var(--room-rotation, 0deg)) scale(.86) scale(var(--room-scale, 1)); transform-origin: center; }
-  .room-character-preview { bottom: 38px; left: 38%; transform: scale(.88); transform-origin: bottom center; }
+  .room-character-preview { bottom: var(--hero-y, 11%); left: var(--hero-x, 49%); transform: translateX(-50%) scale(.88); transform-origin: bottom center; }
   .room-chair { transform: translate(-50%, 50%) rotate(5deg) rotate(var(--room-rotation, 0deg)) scale(.82) scale(var(--room-scale, 1)); transform-origin: center; }
   .room-decoration.room-decoration--moss-rug { transform: translate(-50%, 50%) perspective(130px) rotateX(42deg) rotate(-2deg) rotate(var(--room-rotation, 0deg)) scale(.83) scale(var(--room-scale, 1)); }
   .room-decoration.room-decoration--firefly-lamp { transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(.84) scale(var(--room-scale, 1)); }
@@ -323,7 +355,7 @@
   .room-stage__wall-art { bottom: var(--room-y, 73%); left: var(--room-x, 82%); transform: translate(-50%, 50%) rotate(4deg) rotate(var(--room-rotation, 0deg)) scale(.78) scale(var(--room-scale, 1)); transform-origin: center; }
   .room-computer { transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(.68) scale(var(--room-scale, 1)); }
   .room-bed { transform: translate(-50%, 50%) rotate(-3deg) rotate(var(--room-rotation, 0deg)) scale(.68) scale(var(--room-scale, 1)); }
-  .room-character-preview { bottom: 23px; left: 36%; transform: scale(.72); }
+  .room-character-preview { bottom: var(--hero-y, 11%); left: var(--hero-x, 49%); transform: translateX(-50%) scale(.72); transform-origin: bottom center; }
   .room-chair { transform: translate(-50%, 50%) rotate(5deg) rotate(var(--room-rotation, 0deg)) scale(.67) scale(var(--room-scale, 1)); }
   .room-decoration { width: 40px; height: 40px; border-radius: 12px; }
   .room-decoration.room-decoration--moss-rug { transform: translate(-50%, 50%) perspective(130px) rotateX(42deg) rotate(-2deg) rotate(var(--room-rotation, 0deg)) scale(.62) scale(var(--room-scale, 1)); }

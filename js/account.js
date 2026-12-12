@@ -166,7 +166,13 @@ const state = {
   roomEditing: false,
   roomSelectedId: "",
   roomDrag: null,
-  roomSaving: false
+  roomSaving: false,
+  roomHero: {
+    behavior: "idle",
+    target: { x: 49, y: 11 },
+    timer: null,
+    running: false
+  }
 };
 
 // This flag only lets the teacher's testing account open the pupil cabinet.
@@ -211,6 +217,16 @@ const ROOM_DECORATION_CONFIG = Object.freeze({
   "firefly-lamp": { itemId: "firefly_lamp", surface: "floor" },
   "achievement-shelf": { itemId: "achievement_shelf", surface: "wall" }
 });
+const ROOM_HERO_BEHAVIORS = Object.freeze([
+  { id: "working", label: "работает за компьютером", duration: [7600, 10400], weight: 3, itemId: "computer" },
+  { id: "walking", label: "гуляет по комнате", duration: [4800, 6800], weight: 3 },
+  { id: "jumping", label: "радостно прыгает", duration: [3600, 5200], weight: 2 },
+  { id: "stretching", label: "делает разминку", duration: [4800, 6500], weight: 2 },
+  { id: "looking", label: "задумчиво смотрит вокруг", duration: [5000, 7000], weight: 2 },
+  { id: "window", label: "смотрит в окно", duration: [6200, 8600], weight: 2, itemId: "window" },
+  { id: "rug", label: "отдыхает на коврике", duration: [5600, 7900], weight: 1, itemId: "moss_rug" },
+  { id: "sleeping", label: "отдыхает на матрасе", duration: [7000, 9800], weight: 1, itemId: "bed" }
+]);
 
 function escapeHtml(value) {
   return String(value)
@@ -330,6 +346,7 @@ function setMessage(element, message, success) {
 }
 
 function showAuth(message) {
+  stopRoomHeroBehavior();
   state.student = null;
   state.featureFlags = [];
   state.isAdmin = false;
@@ -566,6 +583,82 @@ function roomPosition(itemId) {
   };
 }
 
+function roomHeroItemExists(itemId) {
+  return !itemId || Boolean(elements.roomStage && elements.roomStage.querySelector('[data-room-item="' + itemId + '"]'));
+}
+
+function roomHeroTarget(behaviorId) {
+  const target = state.roomHero.target || { x: 49, y: 11 };
+  const computer = roomPosition("computer");
+  const windowPosition = roomPosition("window");
+  const rug = roomPosition("moss_rug");
+  const bed = roomPosition("bed");
+  const clamp = function (value, min, max) { return Math.max(min, Math.min(max, value)); };
+
+  if (behaviorId === "working") return { x: clamp(computer.x - 7, 14, 86), y: clamp(computer.y + 2, 12, 34) };
+  if (behaviorId === "window") return { x: clamp(windowPosition.x + 11, 14, 86), y: 13 };
+  if (behaviorId === "rug") return { x: rug.x, y: clamp(rug.y + 5, 10, 30) };
+  if (behaviorId === "sleeping") return { x: bed.x, y: clamp(bed.y + 7, 10, 30) };
+  if (behaviorId === "walking" || behaviorId === "jumping" || behaviorId === "stretching") return target;
+  return { x: 49, y: 11 };
+}
+
+function applyRoomHeroBehavior(behaviorId) {
+  const hero = elements.roomCharacterPreview;
+  if (!hero || !state.student) return;
+  const behavior = ROOM_HERO_BEHAVIORS.find(function (item) { return item.id === behaviorId; });
+  const current = behavior || { id: "idle", label: "отдыхает в комнате" };
+  const target = roomHeroTarget(current.id);
+  state.roomHero.behavior = current.id;
+  hero.className = "room-character-preview room-hero--" + current.id;
+  hero.dataset.activity = current.id;
+  hero.style.setProperty("--hero-x", target.x + "%");
+  hero.style.setProperty("--hero-y", target.y + "%");
+  hero.setAttribute("aria-label", "Герой " + current.label);
+  elements.roomStage.classList.toggle("is-hero-at-computer", current.id === "working");
+}
+
+function stopRoomHeroBehavior() {
+  if (state.roomHero.timer) window.clearTimeout(state.roomHero.timer);
+  state.roomHero.timer = null;
+  state.roomHero.running = false;
+}
+
+function nextRoomHeroBehavior() {
+  if (!state.roomHero.running || !state.student || document.hidden) return;
+  const available = ROOM_HERO_BEHAVIORS.filter(function (behavior) {
+    return behavior.id !== state.roomHero.behavior && roomHeroItemExists(behavior.itemId);
+  });
+  if (!available.length) return;
+  const totalWeight = available.reduce(function (sum, behavior) { return sum + behavior.weight; }, 0);
+  let ticket = Math.random() * totalWeight;
+  const selected = available.find(function (behavior) {
+    ticket -= behavior.weight;
+    return ticket <= 0;
+  }) || available[0];
+
+  if (["walking", "jumping", "stretching"].includes(selected.id)) {
+    state.roomHero.target = {
+      x: Math.round(24 + Math.random() * 52),
+      y: Math.round(9 + Math.random() * 13)
+    };
+  }
+  applyRoomHeroBehavior(selected.id);
+  const duration = selected.duration[0] + Math.round(Math.random() * (selected.duration[1] - selected.duration[0]));
+  state.roomHero.timer = window.setTimeout(nextRoomHeroBehavior, duration);
+}
+
+function startRoomHeroBehavior() {
+  stopRoomHeroBehavior();
+  if (!state.student || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    applyRoomHeroBehavior("idle");
+    return;
+  }
+  state.roomHero.running = true;
+  applyRoomHeroBehavior("idle");
+  state.roomHero.timer = window.setTimeout(nextRoomHeroBehavior, 1800 + Math.round(Math.random() * 1700));
+}
+
 function renderRoomItemEditor() {
   const itemId = state.roomSelectedId;
   const visible = state.roomEditing && Boolean(ROOM_DEFAULT_LAYOUT[itemId]);
@@ -597,6 +690,7 @@ function applyRoomLayout() {
   elements.roomEditButton.setAttribute("aria-pressed", String(state.roomEditing));
   elements.roomEditHint.hidden = !state.roomEditing;
   renderRoomItemEditor();
+  applyRoomHeroBehavior(state.roomEditing ? "idle" : state.roomHero.behavior);
 }
 
 function updateRoomPosition(itemId, x, y) {
@@ -707,6 +801,7 @@ async function saveRoomLayout() {
   state.roomEditing = false;
   state.roomSelectedId = "";
   applyRoomLayout();
+  startRoomHeroBehavior();
   setMessage(elements.roomLayoutMessage, "Интерьер сохранён.", true);
 }
 
@@ -717,6 +812,8 @@ function toggleRoomEditing() {
   }
   state.roomEditing = true;
   state.roomSelectedId = "";
+  stopRoomHeroBehavior();
+  state.roomHero.behavior = "idle";
   setMessage(elements.roomLayoutMessage, "");
   applyRoomLayout();
 }
@@ -1014,6 +1111,7 @@ async function routeSession() {
     elements.teacherPanelLink.hidden = !state.isAdmin;
     elements.betaBanner.hidden = !hasVisibleBetaFeature();
     await Promise.all([loadShop(), loadAccessoryInventory()]);
+    startRoomHeroBehavior();
   } catch (error) {
     await state.client.auth.signOut({ scope: "local" });
     showAuth(error.message || "Не удалось открыть личный кабинет.");
@@ -1248,6 +1346,14 @@ function wireEvents() {
   elements.cancelCustomAccessory.addEventListener("click", closeCustomAccessoryDialog);
   elements.customAccessoryDialog.addEventListener("close", function () {
     if (state.customAccessoryItem) closeCustomAccessoryDialog();
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (!state.student || state.roomEditing) return;
+    if (document.hidden) {
+      stopRoomHeroBehavior();
+      return;
+    }
+    startRoomHeroBehavior();
   });
 }
 
