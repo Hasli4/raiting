@@ -8,7 +8,7 @@
     <link rel="icon" href="favicon.svg?v=forest-v1" type="image/svg+xml" />
     <title>Личный кабинет · Лес открытий</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="account.css?v=room-editor-v3-20261212" />
+    <link rel="stylesheet" href="account.css?v=room-editor-v4-20261212" />
   </head>
   <body class="account-page">
     <header class="account-header">
@@ -105,16 +105,23 @@
             <div class="room-character-preview" id="roomCharacterPreview" aria-label="Герой в своей комнате"></div>
             <div class="room-decorations" id="roomDecorations" aria-live="polite"></div>
           </div>
-          <p class="room-edit-hint" id="roomEditHint" hidden>Перетаскивайте предметы по комнате. Выберите предмет, чтобы изменить его размер.</p>
+          <p class="room-edit-hint" id="roomEditHint" hidden>Перетаскивайте предметы по комнате. Выберите предмет, чтобы изменить его размер или поворот.</p>
           <div class="room-item-editor" id="roomItemEditor" hidden>
             <div>
               <span>Настройка предмета</span>
               <strong id="roomItemEditorTitle">Предмет</strong>
             </div>
-            <div class="room-item-editor__scale">
-              <button type="button" data-room-scale="decrease" aria-label="Уменьшить предмет">−</button>
-              <label>Размер <input id="roomItemScale" type="range" min="55" max="155" step="5" value="100" /><output id="roomItemScaleValue" for="roomItemScale">100%</output></label>
-              <button type="button" data-room-scale="increase" aria-label="Увеличить предмет">+</button>
+            <div class="room-item-editor__controls">
+              <div class="room-item-editor__control">
+                <button type="button" data-room-scale="decrease" aria-label="Уменьшить предмет">−</button>
+                <label>Размер <input id="roomItemScale" type="range" min="55" max="155" step="5" value="100" /><output id="roomItemScaleValue" for="roomItemScale">100%</output></label>
+                <button type="button" data-room-scale="increase" aria-label="Увеличить предмет">+</button>
+              </div>
+              <div class="room-item-editor__control">
+                <button type="button" data-room-rotate="decrease" aria-label="Повернуть предмет влево">↺</button>
+                <label>Поворот <input id="roomItemRotation" type="range" min="-180" max="180" step="5" value="0" /><output id="roomItemRotationValue" for="roomItemRotation">0°</output></label>
+                <button type="button" data-room-rotate="increase" aria-label="Повернуть предмет вправо">↻</button>
+              </div>
             </div>
           </div>
           <p class="form-message room-layout-message" id="roomLayoutMessage" role="status" aria-live="polite"></p>
@@ -256,6 +263,6 @@
     </dialog>
 
     <script src="app.config.js"></script>
-    <script type="module" src="js/account.js?v=room-editor-v3-20261212"></script>
+    <script type="module" src="js/account.js?v=room-editor-v4-20261212"></script>
   </body>
 </html>

@@ -107,6 +107,8 @@ const elements = {
   roomItemEditorTitle: document.querySelector("#roomItemEditorTitle"),
   roomItemScale: document.querySelector("#roomItemScale"),
   roomItemScaleValue: document.querySelector("#roomItemScaleValue"),
+  roomItemRotation: document.querySelector("#roomItemRotation"),
+  roomItemRotationValue: document.querySelector("#roomItemRotationValue"),
   roomLayoutMessage: document.querySelector("#roomLayoutMessage"),
   characterLevel: document.querySelector("#characterLevel"),
   avatarChoices: document.querySelector("#avatarChoices"),
@@ -559,7 +561,8 @@ function roomPosition(itemId) {
   return {
     x: Math.round(clampRoomValue(stored.x, bounds.xMin, bounds.xMax, fallback.x) * 10) / 10,
     y: Math.round(clampRoomValue(stored.y, bounds.yMin, bounds.yMax, fallback.y) * 10) / 10,
-    scale: Math.round(clampRoomValue(stored.scale, 0.55, 1.55, 1) * 100) / 100
+    scale: Math.round(clampRoomValue(stored.scale, 0.55, 1.55, 1) * 100) / 100,
+    rotation: Math.round(clampRoomValue(stored.rotation, -180, 180, 0))
   };
 }
 
@@ -572,6 +575,8 @@ function renderRoomItemEditor() {
   elements.roomItemEditorTitle.textContent = ROOM_ITEM_LABELS[itemId] || "Предмет";
   elements.roomItemScale.value = String(Math.round(position.scale * 100));
   elements.roomItemScaleValue.textContent = Math.round(position.scale * 100) + "%";
+  elements.roomItemRotation.value = String(position.rotation);
+  elements.roomItemRotationValue.textContent = position.rotation + "°";
 }
 
 function applyRoomLayout() {
@@ -582,6 +587,7 @@ function applyRoomLayout() {
     item.style.setProperty("--room-x", position.x + "%");
     item.style.setProperty("--room-y", position.y + "%");
     item.style.setProperty("--room-scale", String(position.scale));
+    item.style.setProperty("--room-rotation", position.rotation + "deg");
     item.tabIndex = state.roomEditing ? 0 : -1;
     item.setAttribute("aria-grabbed", "false");
     item.classList.toggle("is-selected", state.roomEditing && itemId === state.roomSelectedId);
@@ -601,7 +607,8 @@ function updateRoomPosition(itemId, x, y) {
   state.roomLayout = { ...state.roomLayout, [itemId]: {
     x: Math.round(clampRoomValue(x, bounds.xMin, bounds.xMax, current.x) * 10) / 10,
     y: Math.round(clampRoomValue(y, bounds.yMin, bounds.yMax, current.y) * 10) / 10,
-    scale: current.scale
+    scale: current.scale,
+    rotation: current.rotation
   } };
   applyRoomLayout();
 }
@@ -612,7 +619,20 @@ function updateRoomScale(itemId, scale) {
   state.roomLayout = { ...state.roomLayout, [itemId]: {
     x: current.x,
     y: current.y,
-    scale: Math.round(clampRoomValue(scale, 0.55, 1.55, current.scale) * 100) / 100
+    scale: Math.round(clampRoomValue(scale, 0.55, 1.55, current.scale) * 100) / 100,
+    rotation: current.rotation
+  } };
+  applyRoomLayout();
+}
+
+function updateRoomRotation(itemId, rotation) {
+  if (!ROOM_SURFACES[itemId]) return;
+  const current = roomPosition(itemId);
+  state.roomLayout = { ...state.roomLayout, [itemId]: {
+    x: current.x,
+    y: current.y,
+    scale: current.scale,
+    rotation: Math.round(clampRoomValue(rotation, -180, 180, current.rotation))
   } };
   applyRoomLayout();
 }
@@ -672,7 +692,7 @@ async function saveRoomLayout() {
   const payload = {};
   Object.keys(ROOM_DEFAULT_LAYOUT).forEach(function (itemId) {
     const position = roomPosition(itemId);
-    payload[itemId] = { x: position.x, y: position.y, scale: position.scale };
+    payload[itemId] = { x: position.x, y: position.y, scale: position.scale, rotation: position.rotation };
   });
   const result = await state.client.rpc("student_update_room_layout", { p_room_layout: payload });
   state.roomSaving = false;
@@ -1182,12 +1202,22 @@ function wireEvents() {
       updateRoomScale(state.roomSelectedId, Number(elements.roomItemScale.value) / 100);
     }
   });
+  elements.roomItemRotation.addEventListener("input", function () {
+    if (state.roomEditing && state.roomSelectedId) {
+      updateRoomRotation(state.roomSelectedId, Number(elements.roomItemRotation.value));
+    }
+  });
   elements.roomItemEditor.addEventListener("click", function (event) {
-    const button = event.target.closest("[data-room-scale]");
+    const button = event.target.closest("[data-room-scale], [data-room-rotate]");
     if (!button || !state.roomSelectedId) return;
     const current = roomPosition(state.roomSelectedId);
-    const delta = button.dataset.roomScale === "increase" ? 0.05 : -0.05;
-    updateRoomScale(state.roomSelectedId, current.scale + delta);
+    if (button.dataset.roomScale) {
+      const delta = button.dataset.roomScale === "increase" ? 0.05 : -0.05;
+      updateRoomScale(state.roomSelectedId, current.scale + delta);
+      return;
+    }
+    const delta = button.dataset.roomRotate === "increase" ? 15 : -15;
+    updateRoomRotation(state.roomSelectedId, current.rotation + delta);
   });
   elements.shopList.addEventListener("click", function (event) {
     const button = event.target.closest("[data-buy-shop-item]");
