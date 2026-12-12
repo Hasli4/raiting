@@ -105,7 +105,18 @@
             <div class="room-character-preview" id="roomCharacterPreview" aria-label="Герой в своей комнате"></div>
             <div class="room-decorations" id="roomDecorations" aria-live="polite"></div>
           </div>
-          <p class="room-edit-hint" id="roomEditHint" hidden>Перетаскивайте предметы: настенные — только вдоль стены, остальные — в пределах пола.</p>
+          <p class="room-edit-hint" id="roomEditHint" hidden>Перетаскивайте предметы по комнате. Выберите предмет, чтобы изменить его размер.</p>
+          <div class="room-item-editor" id="roomItemEditor" hidden>
+            <div>
+              <span>Настройка предмета</span>
+              <strong id="roomItemEditorTitle">Предмет</strong>
+            </div>
+            <div class="room-item-editor__scale">
+              <button type="button" data-room-scale="decrease" aria-label="Уменьшить предмет">−</button>
+              <label>Размер <input id="roomItemScale" type="range" min="55" max="155" step="5" value="100" /><output id="roomItemScaleValue" for="roomItemScale">100%</output></label>
+              <button type="button" data-room-scale="increase" aria-label="Увеличить предмет">+</button>
+            </div>
+          </div>
           <p class="form-message room-layout-message" id="roomLayoutMessage" role="status" aria-live="polite"></p>
           <div class="room-card__footer">
             <div class="room-starter-items"><span>🛏 Матрас</span><span>🖥 Старый ПК</span><span>🪑 Табуретка</span></div>
@@ -246,6 +257,6 @@
     </dialog>
 
     <script src="app.config.js"></script>
-    <script type="module" src="js/account.js?v=teacher-route-20261209"></script>
+    <script type="module" src="js/account.js?v=room-editor-v2-20261212"></script>
   </body>
 </html>
