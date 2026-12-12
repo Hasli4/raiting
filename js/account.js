@@ -486,6 +486,30 @@ function shopItemMarkup(item, category, walletBalance) {
     '</article>';
 }
 
+function roomDecorationKind(item) {
+  const title = String(item && item.title || "").trim().toLocaleLowerCase("ru").replaceAll("ё", "е");
+  if (title === "коврик из мха") return "moss-rug";
+  if (title === "лампа-светлячок" || title === "лампа светлячок") return "firefly-lamp";
+  if (title === "полка достижений") return "achievement-shelf";
+  return "generic";
+}
+
+function roomDecorationVisual(item, kind, fallback) {
+  if (kind === "moss-rug") {
+    return '<span class="room-moss-rug__moss" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+  }
+  if (kind === "firefly-lamp") {
+    return '<span class="room-firefly-lamp__glow" aria-hidden="true"></span><span class="room-firefly-lamp__post" aria-hidden="true"></span><span class="room-firefly-lamp__shade" aria-hidden="true"><i></i><i></i><i></i></span><span class="room-firefly-lamp__base" aria-hidden="true"></span>';
+  }
+  if (kind === "achievement-shelf") {
+    return '<span class="room-achievement-shelf__back" aria-hidden="true"></span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--one" aria-hidden="true">✦</span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--two" aria-hidden="true">⌘</span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--three" aria-hidden="true">+</span><span class="room-achievement-shelf__board" aria-hidden="true"></span>';
+  }
+  const imageUrl = getAccessoryImageUrl(item);
+  return imageUrl
+    ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
+    : '<span aria-hidden="true">' + fallback + '</span>';
+}
+
 function renderRoom(items) {
   const owned = items.filter(function (item) {
     return item.category === "home_decoration" && Number(item.already_purchased || 0) > 0;
@@ -497,12 +521,11 @@ function renderRoom(items) {
   elements.roomOwnedCount.textContent = owned.length + " " + (owned.length === 1 ? "украшение" : owned.length < 5 ? "украшения" : "украшений");
   elements.roomDecorations.innerHTML = owned.map(function (item, index) {
     const position = slots[index % slots.length];
-    const imageUrl = getAccessoryImageUrl(item);
+    const kind = roomDecorationKind(item);
     const fallback = ["✦", "☘", "☁", "✿", "⌘", "☀"][index % 6];
-    const visual = imageUrl
-      ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
-      : '<span aria-hidden="true">' + fallback + '</span>';
-    return '<div class="room-decoration" style="--room-x:' + position.x + ';--room-y:' + position.y + '" title="' + escapeHtml(item.title) + '">' + visual + '</div>';
+    const visual = roomDecorationVisual(item, kind, fallback);
+    const placement = kind === "generic" ? ' style="--room-x:' + position.x + ';--room-y:' + position.y + '"' : "";
+    return '<div class="room-decoration room-decoration--' + kind + '"' + placement + ' title="' + escapeHtml(item.title) + '">' + visual + '</div>';
   }).join("");
   elements.roomCollection.textContent = owned.length
     ? "В комнате уже есть: " + owned.map(function (item) { return item.title; }).join(", ") + "."
