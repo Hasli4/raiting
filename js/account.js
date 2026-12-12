@@ -101,7 +101,6 @@ const elements = {
   roomCharacterPreview: document.querySelector("#roomCharacterPreview"),
   roomOwnedCount: document.querySelector("#roomOwnedCount"),
   roomDecorations: document.querySelector("#roomDecorations"),
-  roomCollection: document.querySelector("#roomCollection"),
   roomEditButton: document.querySelector("#roomEditButton"),
   roomEditHint: document.querySelector("#roomEditHint"),
   roomItemEditor: document.querySelector("#roomItemEditor"),
@@ -739,9 +738,6 @@ function renderRoom(items) {
       : "";
     return '<div class="room-decoration room-decoration--' + kind + '"' + placement + editable + ' title="' + escapeHtml(item.title) + '">' + visual + '</div>';
   }).join("");
-  elements.roomCollection.textContent = owned.length
-    ? "В комнате уже есть: " + owned.map(function (item) { return item.title; }).join(", ") + "."
-    : "Первые украшения из вкладки «Оформление» появятся здесь.";
   applyRoomLayout();
 }
 
