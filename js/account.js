@@ -5,7 +5,7 @@ const AVATARS = [
   { id: "cat", label: "Кот" },
   { id: "panda", label: "Панда" }
 ];
-
+ 
 const COLORS = [
   { id: "amber", label: "Янтарный", primary: "#ed9a55", accent: "#fff0c7", dark: "#8c4e2c" },
   { id: "mint", label: "Мятный", primary: "#78bb9a", accent: "#dbf2cf", dark: "#2f6e57" },
