@@ -42,6 +42,8 @@
     heroSize: "normal",
     clock: {
       renderTimer: null,
+      drag: null,
+      layout: { positions: {}, hidden: {} },
       stopwatch: { elapsed: 0, startedAt: Date.now(), running: true },
       oneMinute: { duration: 60 * 1000, remaining: 60 * 1000, startedAt: null, running: false, finished: false },
       tenMinutes: { duration: 10 * 60 * 1000, remaining: 10 * 60 * 1000, startedAt: null, running: false, finished: false }
@@ -56,6 +58,125 @@
     if (!state.root) return;
     state.root.style.display = "block";
     state.root.classList.toggle("is-heroes-hidden", !state.visible);
+  }
+
+  const TIMER_IDS = ["stopwatch", "oneMinute", "tenMinutes"];
+  const TIMER_DEFAULT_RIGHT = { stopwatch: 16, oneMinute: 118, tenMinutes: 220 };
+
+  function normalizeTimerLayout(value) {
+    const source = value && typeof value === "object" ? value : {};
+    const positions = source.positions && typeof source.positions === "object" ? source.positions : {};
+    const hidden = source.hidden && typeof source.hidden === "object" ? source.hidden : {};
+    const result = { positions: {}, hidden: {} };
+    TIMER_IDS.forEach(function (id) {
+      const position = positions[id];
+      if (position && Number.isFinite(Number(position.x)) && Number.isFinite(Number(position.y))) {
+        result.positions[id] = { x: Number(position.x), y: Number(position.y) };
+      }
+      result.hidden[id] = Boolean(hidden[id]);
+    });
+    return result;
+  }
+
+  function timerCard(id) {
+    return state.timers && state.timers.querySelector('[data-clock-card="' + id + '"]');
+  }
+
+  function clampTimerPosition(card, x, y) {
+    const width = card.offsetWidth || 94;
+    const height = card.offsetHeight || 82;
+    return {
+      x: Math.round(Math.max(8, Math.min(window.innerWidth - width - 8, x))),
+      y: Math.round(Math.max(8, Math.min(window.innerHeight - height - 8, y)))
+    };
+  }
+
+  function applyTimerLayout() {
+    if (!state.timers) return;
+    TIMER_IDS.forEach(function (id) {
+      const card = timerCard(id);
+      if (!card) return;
+      const stored = state.clock.layout.positions[id];
+      const initial = stored || {
+        x: window.innerWidth - (card.offsetWidth || 94) - TIMER_DEFAULT_RIGHT[id],
+        y: 16
+      };
+      const position = clampTimerPosition(card, initial.x, initial.y);
+      card.style.left = position.x + "px";
+      card.style.top = position.y + "px";
+      card.hidden = Boolean(state.clock.layout.hidden[id]);
+    });
+    updateTimerDock();
+  }
+
+  async function saveTimerLayout() {
+    try {
+      const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
+      await chrome.storage.local.set({
+        classWorldOverlayPreferences: {
+          ...(stored.classWorldOverlayPreferences || {}),
+          timerLayout: state.clock.layout
+        }
+      });
+    } catch (error) {
+      // Таймер остаётся рабочим, если браузер временно не дал доступ к storage.
+    }
+  }
+
+  function updateTimerDock() {
+    if (!state.timers) return;
+    const dock = state.timers.querySelector("[data-timer-dock]");
+    if (!dock) return;
+    const labels = { stopwatch: "Общий", oneMinute: "1 мин", tenMinutes: "10 мин" };
+    const hiddenIds = TIMER_IDS.filter(function (id) { return state.clock.layout.hidden[id]; });
+    dock.hidden = hiddenIds.length === 0;
+    dock.innerHTML = hiddenIds.map(function (id) {
+      return '<button type="button" data-clock-action="show-' + id + '">Показать: ' + labels[id] + '</button>';
+    }).join("");
+  }
+
+  function setTimerHidden(id, hidden) {
+    if (!TIMER_IDS.includes(id)) return;
+    state.clock.layout.hidden[id] = Boolean(hidden);
+    applyTimerLayout();
+    saveTimerLayout();
+  }
+
+  function startTimerDrag(event) {
+    const handle = event.target.closest("[data-timer-drag]");
+    if (!handle || event.target.closest("button") || event.button !== undefined && event.button !== 0) return;
+    const card = handle.closest("[data-clock-card]");
+    if (!card) return;
+    event.preventDefault();
+    const rect = card.getBoundingClientRect();
+    state.clock.drag = {
+      id: card.dataset.clockCard,
+      pointerId: event.pointerId,
+      card: card,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top
+    };
+    card.classList.add("is-dragging");
+    if (card.setPointerCapture) card.setPointerCapture(event.pointerId);
+  }
+
+  function moveTimerDrag(event) {
+    const drag = state.clock.drag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+    const position = clampTimerPosition(drag.card, event.clientX - drag.offsetX, event.clientY - drag.offsetY);
+    state.clock.layout.positions[drag.id] = position;
+    drag.card.style.left = position.x + "px";
+    drag.card.style.top = position.y + "px";
+  }
+
+  function endTimerDrag(event) {
+    const drag = state.clock.drag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag.card.classList.remove("is-dragging");
+    if (drag.card.hasPointerCapture && drag.card.hasPointerCapture(event.pointerId)) drag.card.releasePointerCapture(event.pointerId);
+    state.clock.drag = null;
+    saveTimerLayout();
   }
 
   function formatTime(milliseconds) {
@@ -166,10 +287,10 @@
 
   function timerMarkup() {
     return '<aside class="cw-timers" aria-label="Таймеры урока">' +
-      '<section class="cw-timer" data-clock-card="stopwatch"><span class="cw-timer__title">Общий</span><strong data-clock-value="stopwatch">00:00</strong><div><button type="button" data-clock-action="toggle-stopwatch">Пауза</button><button type="button" class="cw-timer__reset" data-clock-action="reset-stopwatch" aria-label="Сбросить общий секундомер">↺</button></div></section>' +
-      '<section class="cw-timer" data-clock-card="oneMinute"><span class="cw-timer__title">1 минута</span><strong data-clock-value="oneMinute">01:00</strong><div><button type="button" data-clock-action="toggle-oneMinute">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-oneMinute" aria-label="Перезапустить таймер на одну минуту">↺</button></div></section>' +
-      '<section class="cw-timer" data-clock-card="tenMinutes"><span class="cw-timer__title">10 минут</span><strong data-clock-value="tenMinutes">10:00</strong><div><button type="button" data-clock-action="toggle-tenMinutes">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-tenMinutes" aria-label="Перезапустить таймер на десять минут">↺</button></div></section>' +
-      '</aside>';
+      '<section class="cw-timer" data-clock-card="stopwatch"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">Общий</span><button type="button" class="cw-timer__close" data-clock-action="hide-stopwatch" aria-label="Скрыть общий секундомер">×</button></div><strong data-clock-value="stopwatch">00:00</strong><div><button type="button" data-clock-action="toggle-stopwatch">Пауза</button><button type="button" class="cw-timer__reset" data-clock-action="reset-stopwatch" aria-label="Сбросить общий секундомер">↺</button></div></section>' +
+      '<section class="cw-timer" data-clock-card="oneMinute"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">1 минута</span><button type="button" class="cw-timer__close" data-clock-action="hide-oneMinute" aria-label="Скрыть таймер на одну минуту">×</button></div><strong data-clock-value="oneMinute">01:00</strong><div><button type="button" data-clock-action="toggle-oneMinute">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-oneMinute" aria-label="Перезапустить таймер на одну минуту">↺</button></div></section>' +
+      '<section class="cw-timer" data-clock-card="tenMinutes"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">10 минут</span><button type="button" class="cw-timer__close" data-clock-action="hide-tenMinutes" aria-label="Скрыть таймер на десять минут">×</button></div><strong data-clock-value="tenMinutes">10:00</strong><div><button type="button" data-clock-action="toggle-tenMinutes">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-tenMinutes" aria-label="Перезапустить таймер на десять минут">↺</button></div></section>' +
+      '</aside><div class="cw-timer-dock" data-timer-dock aria-label="Скрытые таймеры"></div>';
   }
 
   function handleTimerAction(event) {
@@ -182,6 +303,12 @@
     if (action === "reset-oneMinute") resetCountdown("oneMinute");
     if (action === "toggle-tenMinutes") toggleCountdown("tenMinutes");
     if (action === "reset-tenMinutes") resetCountdown("tenMinutes");
+    if (action === "hide-stopwatch") setTimerHidden("stopwatch", true);
+    if (action === "hide-oneMinute") setTimerHidden("oneMinute", true);
+    if (action === "hide-tenMinutes") setTimerHidden("tenMinutes", true);
+    if (action === "show-stopwatch") setTimerHidden("stopwatch", false);
+    if (action === "show-oneMinute") setTimerHidden("oneMinute", false);
+    if (action === "show-tenMinutes") setTimerHidden("tenMinutes", false);
   }
 
   function applyHeroSize(value) {
@@ -199,6 +326,8 @@
     try {
       const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
       applyHeroSize(stored.classWorldOverlayPreferences?.heroSize);
+      state.clock.layout = normalizeTimerLayout(stored.classWorldOverlayPreferences?.timerLayout);
+      applyTimerLayout();
     } catch (error) {
       applyHeroSize("normal");
     }
@@ -346,6 +475,10 @@
     const timers = document.createElement("div");
     timers.innerHTML = timerMarkup();
     timers.addEventListener("click", handleTimerAction);
+    timers.addEventListener("pointerdown", startTimerDrag);
+    timers.addEventListener("pointermove", moveTimerDrag);
+    timers.addEventListener("pointerup", endTimerDrag);
+    timers.addEventListener("pointercancel", endTimerDrag);
     shadow.append(overlay, timers);
     document.documentElement.append(root);
     state.root = root;
@@ -356,6 +489,7 @@
     applyVisibility();
     await installStyle(shadow);
     startTimerLoop();
+    applyTimerLayout();
   }
 
   function setStatus(message, visible) {
@@ -479,8 +613,13 @@
 
   chrome.storage.onChanged.addListener(function (changes, areaName) {
     if (areaName !== "local" || !changes.classWorldOverlayPreferences) return;
-    applyHeroSize(changes.classWorldOverlayPreferences.newValue?.heroSize);
+    const preferences = changes.classWorldOverlayPreferences.newValue || {};
+    applyHeroSize(preferences.heroSize);
+    state.clock.layout = normalizeTimerLayout(preferences.timerLayout);
+    applyTimerLayout();
   });
+
+  window.addEventListener("resize", applyTimerLayout);
 
   window.__classWorldOverlay = { show: show, hide: hide, setHeroSize: applyHeroSize };
   loadHeroSizePreference().finally(show);

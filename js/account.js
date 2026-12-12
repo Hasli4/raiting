@@ -190,6 +190,9 @@ const state = {
 // This flag only lets the teacher's testing account open the pupil cabinet.
 // Released interface features must never depend on it.
 const INTERNAL_FEATURE_FLAGS = new Set(["cabinet_beta"]);
+// Это именно технический допуск преподавателя к будущим изменениям, а не
+// настройка, которую можно случайно выдать ученику через запись героя.
+const MAIN_TESTING_EMAIL = "igor.mizev01@gmail.com";
 const ROOM_DEFAULT_LAYOUT = Object.freeze({
   window: { x: 14, y: 62 },
   wall_art: { x: 82, y: 73 },
@@ -1328,9 +1331,12 @@ function hasFeature(featureKey) {
 }
 
 function isMainTestingAccount() {
-  // Баннер — только для отдельного тестового героя преподавателя. Даже если
-  // в базе остался старый общий флаг, ученики не должны видеть «бета»-режим.
-  return state.student?.display_name === "Главный" && hasFeature("cabinet_beta");
+  // Одного имени героя недостаточно: его можно случайно повторить или
+  // неверно привязать к аккаунту. Баннер доступен лишь учётной записи
+  // преподавателя с тестовым героем «Главный».
+  return state.session?.user?.email?.trim().toLowerCase() === MAIN_TESTING_EMAIL
+    && state.student?.display_name === "Главный"
+    && hasFeature("cabinet_beta");
 }
 
 function applyFeatureGates() {

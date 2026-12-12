@@ -12,28 +12,35 @@
 .cw-timers {
   position: fixed;
   z-index: 2147483647;
-  top: 16px;
-  right: 16px;
-  display: flex;
-  align-items: stretch;
-  gap: 7px;
+  inset: 0;
   color: #173d33;
   font-family: Nunito, ui-rounded, system-ui, sans-serif;
-  pointer-events: auto;
+  pointer-events: none;
   -webkit-font-smoothing: antialiased;
 }
 
 .cw-timer {
-  min-width: 94px;
+  position: fixed;
+  z-index: 1;
+  min-width: 104px;
   padding: 8px 8px 7px;
   border: 1px solid rgba(255,255,255,.75);
   border-radius: 13px;
   background: rgba(255,253,244,.94);
   box-shadow: 0 5px 16px rgba(26, 61, 42, .2);
   backdrop-filter: blur(8px);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
 }
 
-.cw-timer__title { display: block; color: #617c6b; font-size: 9px; font-weight: 900; line-height: 1.1; text-transform: uppercase; letter-spacing: .04em; }
+.cw-timer[hidden] { display: none; }
+.cw-timer.is-dragging { cursor: grabbing; opacity: .88; box-shadow: 0 8px 22px rgba(26, 61, 42, .31); }
+.cw-timer__top { display: grid; grid-template-columns: 15px minmax(0, 1fr) 16px; align-items: center; gap: 3px; min-height: 13px; cursor: grab; }
+.cw-timer__drag { display: grid; width: 15px; height: 16px; place-items: center; color: #7a927e; cursor: grab; font-size: 16px; line-height: 1; }
+.cw-timer__title { display: block; overflow: hidden; color: #617c6b; font-size: 9px; font-weight: 900; line-height: 1.1; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.cw-timer__close { width: 16px; min-height: 16px !important; border-radius: 5px !important; padding: 0 !important; color: #67806f !important; background: transparent !important; font-size: 16px !important; font-weight: 500 !important; line-height: 1 !important; }
+.cw-timer__close:hover { color: #a14535 !important; background: #f4ddd5 !important; }
 .cw-timer strong { display: block; margin: 3px 0 6px; color: #173d33; font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 1000; line-height: 1; letter-spacing: -.04em; }
 .cw-timer > div { display: grid; grid-template-columns: minmax(0, 1fr) 25px; gap: 4px; }
 .cw-timer button { min-height: 24px; border: 0; border-radius: 7px; padding: 0 6px; color: #fff; background: #28734e; font: inherit; font-size: 9px; font-weight: 900; cursor: pointer; }
@@ -45,6 +52,20 @@
 .cw-timer.is-finished strong { color: #b44837; }
 .cw-timer.is-finished button { background: #bb513e; }
 .cw-timer.is-finished .cw-timer__reset { color: #9f3c2f; background: #f6d2c5; }
+
+.cw-timer-dock {
+  position: fixed;
+  z-index: 2147483647;
+  top: 16px;
+  left: 16px;
+  display: grid;
+  gap: 5px;
+  pointer-events: auto;
+}
+.cw-timer-dock[hidden] { display: none; }
+.cw-timer-dock button { min-height: 27px; border: 1px solid rgba(255,255,255,.75); border-radius: 9px; padding: 0 8px; color: #315b42; background: rgba(255,253,244,.94); box-shadow: 0 3px 10px rgba(26, 61, 42, .16); font: inherit; font-size: 9px; font-weight: 900; cursor: pointer; }
+.cw-timer-dock button:hover { background: #e6f2df; }
+.cw-timer-dock button:focus-visible { outline: 3px solid rgba(255, 226, 111, .95); outline-offset: 2px; }
 
 .cw-overlay {
   position: fixed;
@@ -239,7 +260,8 @@
 }
 
 @media (max-width: 650px) {
-  .cw-timers { top: 8px; right: 8px; gap: 4px; transform: scale(.84); transform-origin: top right; }
+  .cw-timer { transform: scale(.84); transform-origin: top left; }
+  .cw-timer-dock { top: 8px; left: 8px; transform: scale(.84); transform-origin: top left; }
   .cw-overlay { height: 122px; }
   .cw-overlay::after { height: 36px; }
   .cw-hero { bottom: 17px; width: 55px; }
