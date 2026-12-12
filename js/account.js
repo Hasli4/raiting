@@ -145,8 +145,7 @@ const elements = {
   customAccessoryMessage: document.querySelector("#customAccessoryMessage"),
   closeCustomAccessory: document.querySelector("#closeCustomAccessory"),
   cancelCustomAccessory: document.querySelector("#cancelCustomAccessory"),
-  submitCustomAccessory: document.querySelector("#submitCustomAccessory"),
-  betaBanner: document.querySelector("#betaBanner")
+  submitCustomAccessory: document.querySelector("#submitCustomAccessory")
 };
 
 const state = {
@@ -190,9 +189,6 @@ const state = {
 // This flag only lets the teacher's testing account open the pupil cabinet.
 // Released interface features must never depend on it.
 const INTERNAL_FEATURE_FLAGS = new Set(["cabinet_beta"]);
-// Это именно технический допуск преподавателя к будущим изменениям, а не
-// настройка, которую можно случайно выдать ученику через запись героя.
-const MAIN_TESTING_EMAIL = "igor.mizev01@gmail.com";
 const ROOM_DEFAULT_LAYOUT = Object.freeze({
   window: { x: 14, y: 62 },
   wall_art: { x: 82, y: 73 },
@@ -381,7 +377,6 @@ function showAuth(message) {
   elements.changePassword.hidden = true;
   elements.signOut.hidden = true;
   elements.teacherPanelLink.hidden = true;
-  elements.betaBanner.hidden = true;
   setMessage(elements.loginMessage, message || "", false);
 }
 
@@ -1330,15 +1325,6 @@ function hasFeature(featureKey) {
   return state.featureFlags.includes(featureKey);
 }
 
-function isMainTestingAccount() {
-  // Одного имени героя недостаточно: его можно случайно повторить или
-  // неверно привязать к аккаунту. Баннер доступен лишь учётной записи
-  // преподавателя с тестовым героем «Главный».
-  return state.session?.user?.email?.trim().toLowerCase() === MAIN_TESTING_EMAIL
-    && state.student?.display_name === "Главный"
-    && hasFeature("cabinet_beta");
-}
-
 function applyFeatureGates() {
   document.body.dataset.featureFlags = state.featureFlags.join(" ");
   document.querySelectorAll("[data-requires-feature]").forEach(function (element) {
@@ -1381,7 +1367,6 @@ async function routeSession() {
     elements.changePassword.hidden = false;
     elements.signOut.hidden = false;
     elements.teacherPanelLink.hidden = !state.isAdmin;
-    elements.betaBanner.hidden = !isMainTestingAccount();
     await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory()]);
     startRoomHeroBehavior();
   } catch (error) {
