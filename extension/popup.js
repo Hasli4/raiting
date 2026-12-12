@@ -150,7 +150,7 @@ async function hideHeroes() {
     return;
   }
   await chrome.tabs.sendMessage(tab.id, { type: "hide-overlay" }).catch(function () {});
-  setStatus("Герои скрыты на этой вкладке.");
+  setStatus("Герои скрыты, таймеры остаются на экране.");
 }
 
 async function openPdfViewer() {

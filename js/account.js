@@ -1327,10 +1327,10 @@ function hasFeature(featureKey) {
   return state.featureFlags.includes(featureKey);
 }
 
-function hasVisibleBetaFeature() {
-  return state.featureFlags.some(function (featureKey) {
-    return !INTERNAL_FEATURE_FLAGS.has(featureKey);
-  });
+function isMainTestingAccount() {
+  // Баннер — только для отдельного тестового героя преподавателя. Даже если
+  // в базе остался старый общий флаг, ученики не должны видеть «бета»-режим.
+  return state.student?.display_name === "Главный" && hasFeature("cabinet_beta");
 }
 
 function applyFeatureGates() {
@@ -1375,7 +1375,7 @@ async function routeSession() {
     elements.changePassword.hidden = false;
     elements.signOut.hidden = false;
     elements.teacherPanelLink.hidden = !state.isAdmin;
-    elements.betaBanner.hidden = !hasVisibleBetaFeature();
+    elements.betaBanner.hidden = !isMainTestingAccount();
     await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory()]);
     startRoomHeroBehavior();
   } catch (error) {

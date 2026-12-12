@@ -30,6 +30,7 @@
     root: null,
     stage: null,
     status: null,
+    timers: null,
     scores: new Map(),
     heroes: new Map(),
     positions: new Map(),
@@ -38,7 +39,13 @@
     moveTimer: null,
     firstLoad: true,
     visible: true,
-    heroSize: "normal"
+    heroSize: "normal",
+    clock: {
+      renderTimer: null,
+      stopwatch: { elapsed: 0, startedAt: Date.now(), running: true },
+      oneMinute: { duration: 60 * 1000, remaining: 60 * 1000, startedAt: null, running: false, finished: false },
+      tenMinutes: { duration: 10 * 60 * 1000, remaining: 10 * 60 * 1000, startedAt: null, running: false, finished: false }
+    }
   };
 
   function normalizeHeroSize(value) {
@@ -47,8 +54,134 @@
 
   function applyVisibility() {
     if (!state.root) return;
-    state.root.style.display = state.visible ? "block" : "none";
-    state.root.setAttribute("aria-hidden", String(!state.visible));
+    state.root.style.display = "block";
+    state.root.classList.toggle("is-heroes-hidden", !state.visible);
+  }
+
+  function formatTime(milliseconds) {
+    const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    const hours = Math.floor(minutes / 60);
+    const minuteText = String(hours ? minutes % 60 : minutes).padStart(2, "0");
+    const secondText = String(rest).padStart(2, "0");
+    return hours ? String(hours).padStart(2, "0") + ":" + minuteText + ":" + secondText : minuteText + ":" + secondText;
+  }
+
+  function clockValue(clock) {
+    if (!clock.running || !clock.startedAt) return clock.remaining === undefined ? clock.elapsed : clock.remaining;
+    const passed = Date.now() - clock.startedAt;
+    return clock.remaining === undefined ? clock.elapsed + passed : Math.max(0, clock.remaining - passed);
+  }
+
+  function snapshotCountdown(clock) {
+    clock.remaining = clockValue(clock);
+    clock.startedAt = null;
+    clock.running = false;
+    if (clock.remaining <= 0) clock.finished = true;
+  }
+
+  function updateTimerView() {
+    if (!state.timers) return;
+    const stopwatch = state.clock.stopwatch;
+    const oneMinute = state.clock.oneMinute;
+    const tenMinutes = state.clock.tenMinutes;
+    const stopwatchValue = clockValue(stopwatch);
+    const oneMinuteValue = clockValue(oneMinute);
+    const tenMinutesValue = clockValue(tenMinutes);
+
+    state.timers.querySelector('[data-clock-value="stopwatch"]').textContent = formatTime(stopwatchValue);
+    state.timers.querySelector('[data-clock-value="oneMinute"]').textContent = formatTime(oneMinuteValue);
+    state.timers.querySelector('[data-clock-value="tenMinutes"]').textContent = formatTime(tenMinutesValue);
+
+    const stopwatchButton = state.timers.querySelector('[data-clock-action="toggle-stopwatch"]');
+    stopwatchButton.textContent = stopwatch.running ? "Пауза" : "Старт";
+    stopwatchButton.setAttribute("aria-label", stopwatch.running ? "Поставить секундомер на паузу" : "Запустить секундомер");
+
+    ["oneMinute", "tenMinutes"].forEach(function (id) {
+      const clock = state.clock[id];
+      const value = id === "oneMinute" ? oneMinuteValue : tenMinutesValue;
+      const card = state.timers.querySelector('[data-clock-card="' + id + '"]');
+      const toggle = state.timers.querySelector('[data-clock-action="toggle-' + id + '"]');
+      card.classList.toggle("is-finished", value <= 0);
+      toggle.textContent = clock.running ? "Пауза" : value <= 0 ? "Повторить" : "Старт";
+      toggle.setAttribute("aria-label", clock.running ? "Поставить таймер на паузу" : value <= 0 ? "Запустить таймер заново" : "Запустить таймер");
+    });
+
+    if (oneMinute.running && oneMinuteValue <= 0) snapshotCountdown(oneMinute);
+    if (tenMinutes.running && tenMinutesValue <= 0) snapshotCountdown(tenMinutes);
+  }
+
+  function startTimerLoop() {
+    if (state.clock.renderTimer) return;
+    updateTimerView();
+    state.clock.renderTimer = window.setInterval(updateTimerView, 250);
+  }
+
+  function toggleStopwatch() {
+    const stopwatch = state.clock.stopwatch;
+    if (stopwatch.running) {
+      stopwatch.elapsed = clockValue(stopwatch);
+      stopwatch.startedAt = null;
+      stopwatch.running = false;
+    } else {
+      stopwatch.startedAt = Date.now();
+      stopwatch.running = true;
+    }
+    updateTimerView();
+  }
+
+  function resetStopwatch() {
+    const stopwatch = state.clock.stopwatch;
+    stopwatch.elapsed = 0;
+    stopwatch.startedAt = Date.now();
+    stopwatch.running = true;
+    updateTimerView();
+  }
+
+  function toggleCountdown(id) {
+    const clock = state.clock[id];
+    const current = clockValue(clock);
+    if (clock.running) {
+      snapshotCountdown(clock);
+    } else {
+      if (current <= 0) {
+        clock.remaining = clock.duration;
+        clock.finished = false;
+      }
+      clock.startedAt = Date.now();
+      clock.running = true;
+    }
+    updateTimerView();
+  }
+
+  function resetCountdown(id) {
+    const clock = state.clock[id];
+    clock.remaining = clock.duration;
+    clock.startedAt = Date.now();
+    clock.running = true;
+    clock.finished = false;
+    updateTimerView();
+  }
+
+  function timerMarkup() {
+    return '<aside class="cw-timers" aria-label="Таймеры урока">' +
+      '<section class="cw-timer" data-clock-card="stopwatch"><span class="cw-timer__title">Общий</span><strong data-clock-value="stopwatch">00:00</strong><div><button type="button" data-clock-action="toggle-stopwatch">Пауза</button><button type="button" class="cw-timer__reset" data-clock-action="reset-stopwatch" aria-label="Сбросить общий секундомер">↺</button></div></section>' +
+      '<section class="cw-timer" data-clock-card="oneMinute"><span class="cw-timer__title">1 минута</span><strong data-clock-value="oneMinute">01:00</strong><div><button type="button" data-clock-action="toggle-oneMinute">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-oneMinute" aria-label="Перезапустить таймер на одну минуту">↺</button></div></section>' +
+      '<section class="cw-timer" data-clock-card="tenMinutes"><span class="cw-timer__title">10 минут</span><strong data-clock-value="tenMinutes">10:00</strong><div><button type="button" data-clock-action="toggle-tenMinutes">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-tenMinutes" aria-label="Перезапустить таймер на десять минут">↺</button></div></section>' +
+      '</aside>';
+  }
+
+  function handleTimerAction(event) {
+    const button = event.target.closest("[data-clock-action]");
+    if (!button) return;
+    const action = button.dataset.clockAction;
+    if (action === "toggle-stopwatch") toggleStopwatch();
+    if (action === "reset-stopwatch") resetStopwatch();
+    if (action === "toggle-oneMinute") toggleCountdown("oneMinute");
+    if (action === "reset-oneMinute") resetCountdown("oneMinute");
+    if (action === "toggle-tenMinutes") toggleCountdown("tenMinutes");
+    if (action === "reset-tenMinutes") resetCountdown("tenMinutes");
   }
 
   function applyHeroSize(value) {
@@ -210,14 +343,19 @@
     const status = document.createElement("div");
     status.className = "cw-status";
     overlay.append(stage, status);
-    shadow.append(overlay);
+    const timers = document.createElement("div");
+    timers.innerHTML = timerMarkup();
+    timers.addEventListener("click", handleTimerAction);
+    shadow.append(overlay, timers);
     document.documentElement.append(root);
     state.root = root;
     state.stage = stage;
     state.status = status;
+    state.timers = timers;
     applyHeroSize(state.heroSize);
     applyVisibility();
     await installStyle(shadow);
+    startTimerLoop();
   }
 
   function setStatus(message, visible) {
