@@ -74,11 +74,6 @@
           <div>
             <p class="eyebrow">Твоё пространство</p>
             <h1>Привет,<br /><em id="studentName">герой</em>!</h1>
-            <p>Выбирай образ и цвет своего персонажа. Опыт начисляет учитель — его нельзя передавать или изменять самому.</p>
-          </div>
-          <div class="cabinet__identity">
-            <span id="accountEmail"></span>
-            <small>вход выполнен</small>
           </div>
         </div>
 
@@ -89,24 +84,29 @@
               <h2>Комната героя</h2>
               <p>Здесь герой отдыхает после задач, придумывает проекты и собирает будущие улучшения.</p>
             </div>
-            <span class="room-card__count" id="roomOwnedCount">0 украшений</span>
+            <div class="room-card__controls">
+              <span class="room-card__count" id="roomOwnedCount">0 украшений</span>
+              <button class="room-edit-button" id="roomEditButton" type="button" aria-pressed="false">Настроить интерьер</button>
+            </div>
           </div>
           <div class="room-stage" aria-label="Комната героя">
             <div class="room-stage__wall" aria-hidden="true"></div>
-            <div class="room-stage__window" aria-hidden="true"><span></span><i></i></div>
-            <div class="room-stage__wall-art" aria-hidden="true">&lt;/&gt;</div>
+            <div class="room-stage__window" data-room-item="window" data-room-surface="wall" aria-label="Окно"><span></span><i></i></div>
+            <div class="room-stage__wall-art" data-room-item="wall_art" data-room-surface="wall" aria-label="Картина с тегами">&lt;/&gt;</div>
             <div class="room-stage__floor" aria-hidden="true"></div>
 
-            <div class="room-bed" aria-label="Матрас на полу — место для отдыха">
+            <div class="room-bed" data-room-item="bed" data-room-surface="floor" aria-label="Матрас на полу — место для отдыха">
               <span class="room-bed__pillow"></span><span class="room-bed__mattress"></span><span class="room-bed__blanket"></span>
             </div>
-            <div class="room-computer" aria-label="Старый компьютер и периферия">
+            <div class="room-computer" data-room-item="computer" data-room-surface="floor" aria-label="Старый компьютер и периферия">
               <span class="room-computer__desk"></span><span class="room-computer__monitor"><i></i></span><span class="room-computer__tower"></span><span class="room-computer__keyboard"></span>
             </div>
-            <div class="room-chair" aria-label="Табуретка у компьютера"><span></span><i></i></div>
+            <div class="room-chair" data-room-item="chair" data-room-surface="floor" aria-label="Табуретка у компьютера"><span></span><i></i></div>
             <div class="room-character-preview" id="roomCharacterPreview" aria-label="Герой в своей комнате"></div>
             <div class="room-decorations" id="roomDecorations" aria-live="polite"></div>
           </div>
+          <p class="room-edit-hint" id="roomEditHint" hidden>Перетаскивайте предметы: настенные — только вдоль стены, остальные — в пределах пола.</p>
+          <p class="form-message room-layout-message" id="roomLayoutMessage" role="status" aria-live="polite"></p>
           <div class="room-card__footer">
             <div class="room-starter-items"><span>🛏 Матрас</span><span>🖥 Старый ПК</span><span>🪑 Табуретка</span></div>
             <p id="roomCollection">Первые украшения из вкладки «Оформление» появятся здесь.</p>

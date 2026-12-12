@@ -96,12 +96,15 @@ const elements = {
   changePassword: document.querySelector("#changePassword"),
   signOut: document.querySelector("#signOut"),
   studentName: document.querySelector("#studentName"),
-  accountEmail: document.querySelector("#accountEmail"),
   characterPreview: document.querySelector("#characterPreview"),
+  roomStage: document.querySelector(".room-stage"),
   roomCharacterPreview: document.querySelector("#roomCharacterPreview"),
   roomOwnedCount: document.querySelector("#roomOwnedCount"),
   roomDecorations: document.querySelector("#roomDecorations"),
   roomCollection: document.querySelector("#roomCollection"),
+  roomEditButton: document.querySelector("#roomEditButton"),
+  roomEditHint: document.querySelector("#roomEditHint"),
+  roomLayoutMessage: document.querySelector("#roomLayoutMessage"),
   characterLevel: document.querySelector("#characterLevel"),
   avatarChoices: document.querySelector("#avatarChoices"),
   colorChoices: document.querySelector("#colorChoices"),
@@ -153,12 +156,41 @@ const state = {
   customAccessoryItem: null,
   customAccessoryPreviewUrl: "",
   featureFlags: [],
-  isAdmin: false
+  isAdmin: false,
+  roomLayout: {},
+  roomEditing: false,
+  roomDrag: null,
+  roomSaving: false
 };
 
 // This flag only lets the teacher's testing account open the pupil cabinet.
 // Released interface features must never depend on it.
 const INTERNAL_FEATURE_FLAGS = new Set(["cabinet_beta"]);
+const ROOM_DEFAULT_LAYOUT = Object.freeze({
+  window: { x: 14, y: 62 },
+  wall_art: { x: 82, y: 73 },
+  achievement_shelf: { x: 64, y: 61 },
+  bed: { x: 16, y: 19 },
+  computer: { x: 82, y: 22 },
+  chair: { x: 67, y: 10 },
+  moss_rug: { x: 47, y: 18 },
+  firefly_lamp: { x: 25, y: 23 }
+});
+const ROOM_SURFACES = Object.freeze({
+  window: "wall",
+  wall_art: "wall",
+  achievement_shelf: "wall",
+  bed: "floor",
+  computer: "floor",
+  chair: "floor",
+  moss_rug: "floor",
+  firefly_lamp: "floor"
+});
+const ROOM_DECORATION_CONFIG = Object.freeze({
+  "moss-rug": { itemId: "moss_rug", surface: "floor" },
+  "firefly-lamp": { itemId: "firefly_lamp", surface: "floor" },
+  "achievement-shelf": { itemId: "achievement_shelf", surface: "wall" }
+});
 
 function escapeHtml(value) {
   return String(value)
@@ -378,6 +410,7 @@ function renderStudent() {
   elements.crownScale.value = String(normalizeCrownScale(state.selectedCrownScale));
   elements.crownScaleValue.textContent = Math.round(normalizeCrownScale(state.selectedCrownScale) * 100) + "%";
   renderChoices();
+  applyRoomLayout();
 }
 
 function renderAccessoryEditor() {
@@ -494,6 +527,136 @@ function roomDecorationKind(item) {
   return "generic";
 }
 
+function clampRoomValue(value, min, max, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+}
+
+function roomPosition(itemId) {
+  const fallback = ROOM_DEFAULT_LAYOUT[itemId];
+  if (!fallback) return { x: 50, y: 15 };
+  const stored = state.roomLayout && typeof state.roomLayout[itemId] === "object" ? state.roomLayout[itemId] : {};
+  const surface = ROOM_SURFACES[itemId];
+  return {
+    x: Math.round(clampRoomValue(stored.x, 8, 92, fallback.x) * 10) / 10,
+    // Настенные предметы всегда остаются на своей высоте: их можно двигать
+    // только вдоль стены.
+    y: surface === "wall"
+      ? fallback.y
+      : Math.round(clampRoomValue(stored.y, 6, 28, fallback.y) * 10) / 10
+  };
+}
+
+function applyRoomLayout() {
+  if (!elements.roomStage) return;
+  elements.roomStage.querySelectorAll("[data-room-item]").forEach(function (item) {
+    const itemId = item.dataset.roomItem;
+    const position = roomPosition(itemId);
+    item.style.setProperty("--room-x", position.x + "%");
+    item.style.setProperty("--room-y", position.y + "%");
+    item.tabIndex = state.roomEditing ? 0 : -1;
+    item.setAttribute("aria-grabbed", "false");
+  });
+  elements.roomStage.classList.toggle("is-editing", state.roomEditing);
+  elements.roomEditButton.textContent = state.roomEditing ? "Готово" : "Настроить интерьер";
+  elements.roomEditButton.setAttribute("aria-pressed", String(state.roomEditing));
+  elements.roomEditHint.hidden = !state.roomEditing;
+}
+
+function updateRoomPosition(itemId, x, y) {
+  const surface = ROOM_SURFACES[itemId];
+  if (!surface) return;
+  const current = roomPosition(itemId);
+  state.roomLayout = { ...state.roomLayout, [itemId]: {
+    x: Math.round(clampRoomValue(x, 8, 92, current.x) * 10) / 10,
+    y: surface === "wall"
+      ? ROOM_DEFAULT_LAYOUT[itemId].y
+      : Math.round(clampRoomValue(y, 6, 28, current.y) * 10) / 10
+  } };
+  applyRoomLayout();
+}
+
+function roomPointFromEvent(event) {
+  const rect = elements.roomStage.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) / rect.width * 100,
+    y: (rect.bottom - event.clientY) / rect.height * 100
+  };
+}
+
+function startRoomDrag(event) {
+  if (!state.roomEditing || event.button !== undefined && event.button !== 0) return;
+  const target = event.target.closest("[data-room-item]");
+  if (!target || !elements.roomStage.contains(target)) return;
+  const itemId = target.dataset.roomItem;
+  if (!ROOM_SURFACES[itemId]) return;
+  event.preventDefault();
+  const point = roomPointFromEvent(event);
+  const position = roomPosition(itemId);
+  state.roomDrag = {
+    itemId: itemId,
+    pointerId: event.pointerId,
+    target: target,
+    offsetX: point.x - position.x,
+    offsetY: point.y - position.y
+  };
+  target.classList.add("is-dragging");
+  target.setAttribute("aria-grabbed", "true");
+  if (target.setPointerCapture) target.setPointerCapture(event.pointerId);
+  updateRoomPosition(itemId, position.x, position.y);
+}
+
+function moveRoomDrag(event) {
+  if (!state.roomDrag || event.pointerId !== state.roomDrag.pointerId) return;
+  event.preventDefault();
+  const point = roomPointFromEvent(event);
+  updateRoomPosition(state.roomDrag.itemId, point.x - state.roomDrag.offsetX, point.y - state.roomDrag.offsetY);
+}
+
+function endRoomDrag(event) {
+  if (!state.roomDrag || event.pointerId !== state.roomDrag.pointerId) return;
+  const drag = state.roomDrag;
+  drag.target.classList.remove("is-dragging");
+  drag.target.setAttribute("aria-grabbed", "false");
+  if (drag.target.hasPointerCapture && drag.target.hasPointerCapture(event.pointerId)) drag.target.releasePointerCapture(event.pointerId);
+  state.roomDrag = null;
+}
+
+async function saveRoomLayout() {
+  if (state.roomSaving) return;
+  state.roomSaving = true;
+  elements.roomEditButton.disabled = true;
+  setMessage(elements.roomLayoutMessage, "Сохраняю расстановку…", true);
+  const payload = {};
+  Object.keys(ROOM_DEFAULT_LAYOUT).forEach(function (itemId) {
+    const position = roomPosition(itemId);
+    payload[itemId] = { x: position.x, y: position.y };
+  });
+  const result = await state.client.rpc("student_update_room_layout", { p_room_layout: payload });
+  state.roomSaving = false;
+  elements.roomEditButton.disabled = false;
+  if (result.error) {
+    console.error("Не удалось сохранить интерьер:", result.error);
+    setMessage(elements.roomLayoutMessage, "Не удалось сохранить интерьер: " + result.error.message + " Отправь это сообщение преподавателю.");
+    return;
+  }
+  state.roomLayout = result.data && typeof result.data === "object" ? result.data : payload;
+  if (state.student) state.student.room_layout = state.roomLayout;
+  state.roomEditing = false;
+  applyRoomLayout();
+  setMessage(elements.roomLayoutMessage, "Интерьер сохранён.", true);
+}
+
+function toggleRoomEditing() {
+  if (state.roomEditing) {
+    saveRoomLayout();
+    return;
+  }
+  state.roomEditing = true;
+  setMessage(elements.roomLayoutMessage, "");
+  applyRoomLayout();
+}
+
 function roomDecorationVisual(item, kind, fallback) {
   if (kind === "moss-rug") {
     return '<span class="room-moss-rug__moss" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
@@ -522,14 +685,19 @@ function renderRoom(items) {
   elements.roomDecorations.innerHTML = owned.map(function (item, index) {
     const position = slots[index % slots.length];
     const kind = roomDecorationKind(item);
+    const configuration = ROOM_DECORATION_CONFIG[kind];
     const fallback = ["✦", "☘", "☁", "✿", "⌘", "☀"][index % 6];
     const visual = roomDecorationVisual(item, kind, fallback);
     const placement = kind === "generic" ? ' style="--room-x:' + position.x + ';--room-y:' + position.y + '"' : "";
-    return '<div class="room-decoration room-decoration--' + kind + '"' + placement + ' title="' + escapeHtml(item.title) + '">' + visual + '</div>';
+    const editable = configuration
+      ? ' data-room-item="' + configuration.itemId + '" data-room-surface="' + configuration.surface + '" aria-label="' + escapeHtml(item.title) + '"'
+      : "";
+    return '<div class="room-decoration room-decoration--' + kind + '"' + placement + editable + ' title="' + escapeHtml(item.title) + '">' + visual + '</div>';
   }).join("");
   elements.roomCollection.textContent = owned.length
     ? "В комнате уже есть: " + owned.map(function (item) { return item.title; }).join(", ") + "."
     : "Первые украшения из вкладки «Оформление» появятся здесь.";
+  applyRoomLayout();
 }
 
 function renderShopClassic(items, walletBalance) {
@@ -714,6 +882,7 @@ async function loadStudent() {
   state.selectedColor = student.color;
   state.selectedCrownPosition = normalizeCrownPosition(student.crown_position);
   state.selectedCrownScale = normalizeCrownScale(student.crown_scale);
+  state.roomLayout = student.room_layout && typeof student.room_layout === "object" ? student.room_layout : {};
   state.appearanceDirty = false;
   renderStudent();
 }
@@ -776,7 +945,6 @@ async function routeSession() {
     await loadStudent();
     if (!state.isAdmin) await loadFeatureFlags();
     applyFeatureGates();
-    elements.accountEmail.textContent = accountIdentityLabel(state.session.user);
     elements.authView.hidden = true;
     elements.passwordView.hidden = true;
     elements.cabinetView.hidden = false;
@@ -900,6 +1068,9 @@ async function connect() {
           // first instead of racing a second student_me request against inventory
           // loading; otherwise an old form snapshot could briefly return to fox.
           state.student = { ...state.student, ...payload.new };
+          if (!state.roomEditing && payload.new.room_layout && typeof payload.new.room_layout === "object") {
+            state.roomLayout = payload.new.room_layout;
+          }
           if (!state.appearanceDirty) {
             state.selectedAvatar = payload.new.avatar_id;
             state.selectedColor = payload.new.color;
@@ -944,6 +1115,25 @@ function wireEvents() {
     state.selectedCrownScale = normalizeCrownScale(elements.crownScale.value);
     state.appearanceDirty = true;
     renderStudent();
+  });
+  elements.roomEditButton.addEventListener("click", toggleRoomEditing);
+  elements.roomStage.addEventListener("pointerdown", startRoomDrag);
+  elements.roomStage.addEventListener("pointermove", moveRoomDrag);
+  elements.roomStage.addEventListener("pointerup", endRoomDrag);
+  elements.roomStage.addEventListener("pointercancel", endRoomDrag);
+  elements.roomStage.addEventListener("keydown", function (event) {
+    if (!state.roomEditing || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const item = event.target.closest("[data-room-item]");
+    if (!item) return;
+    const itemId = item.dataset.roomItem;
+    const position = roomPosition(itemId);
+    const step = event.shiftKey ? 4 : 1;
+    if (event.key === "ArrowLeft") position.x -= step;
+    if (event.key === "ArrowRight") position.x += step;
+    if (ROOM_SURFACES[itemId] === "floor" && event.key === "ArrowUp") position.y += step;
+    if (ROOM_SURFACES[itemId] === "floor" && event.key === "ArrowDown") position.y -= step;
+    event.preventDefault();
+    updateRoomPosition(itemId, position.x, position.y);
   });
   elements.shopList.addEventListener("click", function (event) {
     const button = event.target.closest("[data-buy-shop-item]");
