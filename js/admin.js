@@ -25,7 +25,9 @@ const LEVELS = [
 const SHOP_CATEGORIES = {
   pet_accessory: "Аксессуар героя",
   teacher_bonus: "Бонус от преподавателя",
-  home_decoration: "Украшение дома"
+  home_decoration: "Украшение дома",
+  kitchen: "Кухня",
+  entertainment: "Развлечение героя"
 };
 
 const ATTACHMENT_SLOTS = {
@@ -461,9 +463,10 @@ function syncShopFormCategory() {
     slot.value = "none";
     slot.disabled = true;
     elements.shopRequiresTeacher.checked = true;
-  } else if (category === "home_decoration") {
+  } else if (["home_decoration", "kitchen", "entertainment"].includes(category)) {
     slot.value = "home";
     slot.disabled = true;
+    elements.shopRequiresTeacher.checked = false;
   } else {
     slot.disabled = false;
     if (!Object.prototype.hasOwnProperty.call(ATTACHMENT_SLOTS, slot.value) || ["home", "none"].includes(slot.value)) slot.value = "head";
@@ -492,7 +495,7 @@ function renderShopItems() {
   const rows = state.shopItems.map(function (item) {
     const image = item.image_url
       ? '<img src="' + escapeHtml(item.image_url) + '" alt="" />'
-      : (item.category === "pet_accessory" ? "✿" : item.category === "home_decoration" ? "⌂" : "✦");
+      : (item.category === "pet_accessory" ? "✿" : item.category === "kitchen" ? "🍳" : item.category === "entertainment" ? "★" : item.category === "home_decoration" ? "⌂" : "✦");
     const stateText = item.is_active ? "Виден ученикам" : "Скрыт";
     return '<article class="shop-admin-item" data-shop-item-id="' + item.id + '">' +
       '<span class="shop-admin-item__visual">' + image + '</span>' +

@@ -102,9 +102,11 @@ function scoreWord(score) {
 }
 
 function countsTowardClassDiscoveries(student) {
-  // «Главный» — технический герой преподавателя для проверки кабинета.
-  // Его тестовые баллы не должны искажать общий результат класса.
-  return String(student && student.display_name || "").trim().toLocaleLowerCase("ru") !== "главный";
+  // Технические герои нужны для проверки кабинета. Их тестовые баллы не
+  // участвуют в сумме открытий и не получают место в рейтинге.
+  const technicalNames = new Set(["главный", "савва з."]);
+  const name = String(student && student.display_name || "").trim().toLocaleLowerCase("ru");
+  return !technicalNames.has(name);
 }
 
 function emotionSvg(mood) {

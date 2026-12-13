@@ -23,10 +23,48 @@ const LEVELS = [
 ];
 
 const SHOP_CATEGORIES = [
-  { id: "pet_accessory", title: "Аксессуары героя", tabTitle: "Персонаж", subtitle: "Украшения и будущие предметы для питомца", icon: "✿", fallback: "🎀" },
-  { id: "teacher_bonus", title: "Бонусы от преподавателя", tabTitle: "Помощь", subtitle: "Дополнительные возможности сверх обычной помощи", icon: "✦", fallback: "💡" },
-  { id: "home_decoration", title: "Украшения дома", tabTitle: "Оформление", subtitle: "Предметы для комнаты героя", icon: "⌂", fallback: "🏡" }
+  { id: "pet_accessory", itemCategories: ["pet_accessory"], title: "Аксессуары героя", tabTitle: "Персонаж", subtitle: "Украшения и будущие предметы для питомца", icon: "✿", fallback: "🎀" },
+  { id: "teacher_bonus", itemCategories: ["teacher_bonus"], title: "Бонусы от преподавателя", tabTitle: "Помощь", subtitle: "Дополнительные возможности сверх обычной помощи", icon: "✦", fallback: "💡" },
+  {
+    id: "home",
+    itemCategories: ["home_decoration", "kitchen"],
+    title: "Оформление комнаты",
+    tabTitle: "Оформление",
+    subtitle: "Уютные вещи и кухонные предметы для комнаты героя",
+    icon: "⌂",
+    fallback: "🏡",
+    groups: [
+      { id: "home_decoration", title: "Украшения", subtitle: "Детали, которые делают комнату уютнее", icon: "✿" },
+      { id: "kitchen", title: "Кухня", subtitle: "Столы, стулья и холодильники разного уровня", icon: "🍳" }
+    ]
+  },
+  { id: "entertainment", itemCategories: ["entertainment"], title: "Развлечения", tabTitle: "Развлечения", subtitle: "Вещи, с которыми герой сможет отдыхать и играть", icon: "★", fallback: "🧸" }
 ];
+
+const SHOP_ITEM_CATEGORY_LABELS = {
+  pet_accessory: "Аксессуары героя",
+  teacher_bonus: "Бонусы от преподавателя",
+  home_decoration: "Украшения дома",
+  kitchen: "Кухня",
+  entertainment: "Развлечения"
+};
+
+const SHOP_ITEM_FALLBACKS = {
+  "коврик из мха": "🌿",
+  "лампа-светлячок": "💡",
+  "полка достижений": "🏆",
+  "походный столик": "🪵",
+  "набор табуретов": "🪑",
+  "мини-холодильник": "🧊",
+  "деревянный обеденный стол": "🍽️",
+  "мягкие стулья": "🛋️",
+  "ретро-холодильник": "🧃",
+  "поп-ит": "🫧",
+  "сквиш": "🧸",
+  "спиннер": "🌀",
+  "книги приключений": "📚",
+  "игровая консоль ps5": "🎮"
+};
 
 const ATTACHMENT_SLOT_LABELS = {
   head: "на голове",
@@ -564,16 +602,21 @@ function shopItemMarkup(item, category, walletBalance) {
   const imageUrl = getAccessoryImageUrl(item);
   const visual = imageUrl
     ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
-    : category.fallback;
+    : shopItemFallback(item, category.fallback);
   const attachmentText = ATTACHMENT_SLOT_LABELS[item.attachment_slot]
     ? (item.is_custom_accessory ? " · место выбираешь сам" : " · " + ATTACHMENT_SLOT_LABELS[item.attachment_slot])
     : "";
   const isCustomAccessory = Boolean(item.is_custom_accessory);
   return '<article class="shop-item">' +
-    '<div class="shop-item__main"><span class="shop-item__visual">' + visual + '</span><div><span class="shop-item__category">' + escapeHtml(category.title) + attachmentText + '</span><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p><p>' + limitText + '</p></div></div>' +
+    '<div class="shop-item__main"><span class="shop-item__visual">' + visual + '</span><div><span class="shop-item__category">' + escapeHtml(SHOP_ITEM_CATEGORY_LABELS[item.category] || category.title) + attachmentText + '</span><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.description) + '</p><p>' + limitText + '</p></div></div>' +
     '<div class="shop-item__action"><span class="shop-item__price">🍃 ' + price + '</span>' +
     '<button class="shop-buy" type="button" data-' + (isCustomAccessory ? "request-custom-accessory" : "buy-shop-item") + '="' + item.id + '"' + (disabled ? " disabled" : "") + '>' + (isCustomAccessory && !limitReached && !notEnoughLeaves ? "Загрузить и отправить" : buttonText) + '</button></div>' +
     '</article>';
+}
+
+function shopItemFallback(item, fallback) {
+  const title = String(item && item.title || "").trim().toLocaleLowerCase("ru").replaceAll("ё", "е");
+  return SHOP_ITEM_FALLBACKS[title] || fallback;
 }
 
 function roomDecorationKind(item) {
@@ -582,6 +625,10 @@ function roomDecorationKind(item) {
   if (title === "лампа-светлячок" || title === "лампа светлячок") return "firefly-lamp";
   if (title === "полка достижений") return "achievement-shelf";
   return "generic";
+}
+
+function roomItemFallback(item, fallback) {
+  return shopItemFallback(item, fallback || "⌂");
 }
 
 function clampRoomValue(value, min, max, fallback) {
@@ -684,8 +731,9 @@ function roomHeroTarget(behaviorId) {
   const bed = roomPosition("bed");
   const clamp = function (value, min, max) { return Math.max(min, Math.min(max, value)); };
 
-  // Во время работы герой занимает стул, а не поверхность стола.
-  if (behaviorId === "working") return { x: clamp(chair.x + 8, 14, 86), y: clamp(chair.y + 3, 8, 28) };
+  // Во время работы герой занимает середину сиденья. Стол перекрывает его
+  // снизу отдельным слоем, поэтому он выглядит сидящим за ним, а не на нём.
+  if (behaviorId === "working") return { x: clamp(chair.x + 1, 14, 86), y: clamp(chair.y + 9, 12, 32) };
   if (behaviorId === "window") return { x: clamp(windowPosition.x + 11, 14, 86), y: 13 };
   if (behaviorId === "rug") return { x: rug.x, y: clamp(rug.y + 5, 10, 30) };
   // Подушка расположена с левой стороны матраса: голова героя ложится к ней.
@@ -1006,7 +1054,7 @@ function renderRoomInventory() {
     const room = findRoomForInventoryItem(itemId);
     const inCurrentRoom = room && room.id === state.activeRoomId;
     const imageUrl = getAccessoryImageUrl(item);
-    const visual = imageUrl ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />' : '<span aria-hidden="true">⌂</span>';
+    const visual = imageUrl ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />' : '<span aria-hidden="true">' + roomItemFallback(item, "⌂") + '</span>';
     const action = inCurrentRoom ? "Убрать в инвентарь" : room ? "Перенести сюда" : "Поставить в комнату";
     return '<article class="room-inventory__item' + (inCurrentRoom ? ' is-in-room' : '') + '"><span class="room-inventory__visual">' + visual + '</span><div><strong>' + escapeHtml(item.title) + '</strong><small>' + (room ? (inCurrentRoom ? "Уже в этой комнате" : "Сейчас: " + escapeHtml(room.title)) : "Пока не размещён") + '</small></div><button type="button" data-room-inventory-item="' + itemId + '">' + action + '</button></article>';
   }).join("") + '</div>';
@@ -1073,7 +1121,7 @@ function renderRoom() {
   }).join("");
   const placedMarkup = placed.map(function (entry, index) {
     const position = roomPosition(entry.itemId);
-    const visual = roomDecorationVisual(entry.item, "generic", ["⌂", "✿", "☀", "☕", "✦"][index % 5]);
+    const visual = roomDecorationVisual(entry.item, "generic", roomItemFallback(entry.item, ["⌂", "✿", "☀", "☕", "✦"][index % 5]));
     return '<div class="room-decoration room-decoration--generic" data-room-item="' + entry.itemId + '" data-room-surface="' + position.surface + '" aria-label="' + escapeHtml(entry.item.title) + '" title="' + escapeHtml(entry.item.title) + '">' + visual + '</div>';
   }).join("");
   elements.roomDecorations.innerHTML = pinnedMarkup + placedMarkup;
@@ -1112,11 +1160,22 @@ function changeRoom(direction) {
 
 function renderShopClassic(items, walletBalance) {
   elements.shopList.innerHTML = SHOP_CATEGORIES.map(function (category) {
-    const categoryItems = items.filter(function (item) { return item.category === category.id; });
+    const categoryItems = shopItemsForCategory(items, category);
     if (!categoryItems.length) return "";
     const cards = categoryItems.map(function (item) { return shopItemMarkup(item, category, walletBalance); }).join("");
     return '<section class="shop-section"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + category.icon + '</span><div><h3>' + category.title + '</h3><p>' + category.subtitle + '</p></div></div><div class="shop-section__items">' + cards + '</div></section>';
   }).join("");
+}
+
+function shopItemsForCategory(items, category) {
+  const categories = category.itemCategories || [category.id];
+  return items.filter(function (item) { return categories.includes(item.category); });
+}
+
+function shopGroupMarkup(items, category, group, walletBalance) {
+  const groupItems = items.filter(function (item) { return item.category === group.id; });
+  if (!groupItems.length) return "";
+  return '<section class="shop-section shop-section--group"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + group.icon + '</span><div><h3>' + group.title + '</h3><p>' + group.subtitle + '</p></div></div><div class="shop-section__items">' + groupItems.map(function (item) { return shopItemMarkup(item, category, walletBalance); }).join("") + '</div></section>';
 }
 
 function renderShopBeta(items, walletBalance) {
@@ -1124,16 +1183,19 @@ function renderShopBeta(items, walletBalance) {
   state.activeShopCategory = category.id;
   elements.shopTabs.innerHTML = SHOP_CATEGORIES.map(function (item) {
     const selected = item.id === category.id;
-    const count = items.filter(function (shopItem) { return shopItem.category === item.id; }).length;
+    const count = shopItemsForCategory(items, item).length;
     return '<button class="shop-tab' + (selected ? " is-selected" : "") + '" type="button" role="tab" aria-selected="' + selected + '" data-shop-category="' + item.id + '"><span aria-hidden="true">' + item.icon + '</span>' + (item.tabTitle || item.title) + '<small>' + count + '</small></button>';
   }).join("");
   elements.shopTabs.hidden = false;
-  const categoryItems = items.filter(function (item) { return item.category === category.id; });
+  const categoryItems = shopItemsForCategory(items, category);
   if (!categoryItems.length) {
     elements.shopList.innerHTML = '<article class="shop-placeholder"><span>' + category.fallback + '</span><div><strong>В этом разделе пока пусто</strong><p>Новые предметы и возможности скоро появятся в лавке.</p></div></article>';
     return;
   }
-  elements.shopList.innerHTML = '<section class="shop-section shop-section--tabbed"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + category.icon + '</span><div><h3>' + category.title + '</h3><p>' + category.subtitle + '</p></div></div><div class="shop-section__items">' + categoryItems.map(function (item) { return shopItemMarkup(item, category, walletBalance); }).join("") + '</div></section>';
+  const content = category.groups
+    ? category.groups.map(function (group) { return shopGroupMarkup(categoryItems, category, group, walletBalance); }).join("")
+    : '<section class="shop-section shop-section--tabbed"><div class="shop-section__heading"><span class="shop-section__icon" aria-hidden="true">' + category.icon + '</span><div><h3>' + category.title + '</h3><p>' + category.subtitle + '</p></div></div><div class="shop-section__items">' + categoryItems.map(function (item) { return shopItemMarkup(item, category, walletBalance); }).join("") + '</div></section>';
+  elements.shopList.innerHTML = content;
 }
 
 function renderShop(items) {
@@ -1173,10 +1235,10 @@ async function buyShopItem(itemId) {
   const item = state.shopItems.find(function (candidate) { return candidate.id === itemId; });
   if (!item || !state.student) return;
   const price = Number(item.price);
-  const isHomeDecoration = item.category === "home_decoration";
+  const isRoomItem = ["home_decoration", "kitchen", "entertainment"].includes(item.category);
   const action = item.requires_teacher_approval
     ? "Заявка будет отправлена преподавателю."
-    : isHomeDecoration
+    : isRoomItem
       ? "Предмет сразу появится в твоей комнате."
       : "Предмет будет закреплён за твоим героем.";
   if (!window.confirm("Потратить " + price + " листьев на награду «" + item.title + "»? " + action)) return;
@@ -1196,7 +1258,7 @@ async function buyShopItem(itemId) {
     elements.shopMessage,
     purchase?.status === "requested"
       ? "Заявка на «" + item.title + "» отправлена преподавателю. Списано: " + price + " 🍃."
-      : "Покупка «" + item.title + "» оформлена. Списано: " + price + " 🍃. " + (isHomeDecoration ? "Предмет появился в комнате." : "Предмет сохранён за героем."),
+      : "Покупка «" + item.title + "» оформлена. Списано: " + price + " 🍃. " + (isRoomItem ? "Предмет появился в инвентаре комнаты." : "Предмет сохранён за героем."),
     true
   );
 }

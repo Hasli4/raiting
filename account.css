@@ -167,7 +167,7 @@
 .room-character-preview::before { position: absolute; z-index: 3; top: 7px; right: -9px; display: grid; width: 32px; height: 29px; place-items: center; border: 1px solid rgba(63, 95, 66, .14); border-radius: 14px 14px 14px 5px; color: #315b42; background: rgba(255,253,240,.96); box-shadow: 0 4px 10px rgba(44, 76, 45, .16); content: attr(data-mood); font-size: 17px; line-height: 1; opacity: 0; transform: translateY(5px) scale(.72); pointer-events: none; }
 .room-character-preview[data-mood]::before { opacity: 1; animation: roomHeroMood 3.8s ease-in-out both; }
 .room-character-preview::after { position: absolute; z-index: 2; display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; color: #2f6249; background: rgba(255,253,238,.92); box-shadow: 0 3px 8px rgba(48, 80, 46, .17); font-size: 15px; font-weight: 900; opacity: 0; transform: scale(.7); }
-.room-character-preview.room-hero--working { z-index: 4; width: 130px; height: 145px; }
+.room-character-preview.room-hero--working { z-index: 2; width: 130px; height: 145px; }
 .room-character-preview.room-hero--working svg { width: 111px; animation: roomHeroTyping 1.05s steps(2, end) infinite; }
 .room-character-preview.room-hero--working::after { right: -7px; bottom: 18px; content: "⌨"; opacity: 1; transform: scale(1); animation: roomHeroBubble 1.05s ease-in-out infinite alternate; }
 .room-character-preview.room-hero--walking svg { animation: roomHeroWalk .64s ease-in-out infinite alternate; }
@@ -181,7 +181,8 @@
 .room-character-preview.room-hero--sleeping svg { width: 104px; animation: roomHeroSleep 3.6s ease-in-out infinite; }
 .room-character-preview.room-hero--sleeping::after { bottom: 49px; left: -4px; width: 34px; height: 26px; content: "z z"; opacity: 1; color: #6d74a5; font-size: 10px; letter-spacing: -1px; transform: scale(1); animation: roomHeroSleepBubble 2.2s ease-in-out infinite; }
 .room-character-preview.room-hero--sleeping::before { top: 16px; left: -15px; right: auto; }
-.room-stage.is-hero-at-computer .room-computer { z-index: 3; }
+.room-stage.is-hero-at-computer .room-computer { z-index: 5; }
+.room-stage.is-hero-at-computer .room-chair { z-index: 3; }
 .room-stage.is-editing .room-character-preview { opacity: .2; }
 .room-stage.is-editing .room-character-preview svg { animation: none; }
 @keyframes roomHeroIdle { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
