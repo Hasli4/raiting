@@ -624,7 +624,22 @@ function roomDecorationKind(item) {
   if (title === "коврик из мха") return "moss-rug";
   if (title === "лампа-светлячок" || title === "лампа светлячок") return "firefly-lamp";
   if (title === "полка достижений") return "achievement-shelf";
+  if (title === "походный столик") return "camp-table";
+  if (title === "набор табуретов") return "stools";
+  if (title === "мини-холодильник") return "mini-fridge";
+  if (title === "деревянный обеденный стол") return "dining-table";
+  if (title === "мягкие стулья") return "soft-chairs";
+  if (title === "ретро-холодильник") return "retro-fridge";
+  if (title === "поп-ит") return "pop-it";
+  if (title === "сквиш") return "squish";
+  if (title === "спиннер") return "spinner";
+  if (title === "книги приключений") return "books";
+  if (title === "игровая консоль ps5") return "game-console";
   return "generic";
+}
+
+function isPinnedRoomDecoration(item) {
+  return ["moss-rug", "firefly-lamp", "achievement-shelf"].includes(roomDecorationKind(item));
 }
 
 function roomItemFallback(item, fallback) {
@@ -870,6 +885,7 @@ function applyRoomLayout() {
   elements.roomEditButton.setAttribute("aria-pressed", String(state.roomEditing));
   elements.roomEditHint.hidden = !state.roomEditing;
   renderRoomItemEditor();
+  renderRoomInventory();
   applyRoomHeroBehavior(state.roomEditing ? "idle" : state.roomHero.behavior);
 }
 
@@ -1032,9 +1048,40 @@ function roomDecorationVisual(item, kind, fallback) {
     return '<span class="room-achievement-shelf__back" aria-hidden="true"></span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--one" aria-hidden="true">✦</span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--two" aria-hidden="true">⌘</span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--three" aria-hidden="true">+</span><span class="room-achievement-shelf__board" aria-hidden="true"></span>';
   }
   const imageUrl = getAccessoryImageUrl(item);
-  return imageUrl
-    ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
-    : '<span aria-hidden="true">' + fallback + '</span>';
+  if (imageUrl && !isPinnedRoomDecoration(item)) {
+    return '<img src="' + escapeHtml(imageUrl) + '" alt="" />';
+  }
+  if (kind === "camp-table") {
+    return '<span class="room-art room-art--camp-table" aria-hidden="true"><i></i><b></b></span>';
+  }
+  if (kind === "stools") {
+    return '<span class="room-art room-art--stools" aria-hidden="true"><i></i><b></b></span>';
+  }
+  if (kind === "mini-fridge" || kind === "retro-fridge") {
+    return '<span class="room-art room-art--' + kind + '" aria-hidden="true"><i></i><b></b></span>';
+  }
+  if (kind === "dining-table") {
+    return '<span class="room-art room-art--dining-table" aria-hidden="true"><i></i><b></b></span>';
+  }
+  if (kind === "soft-chairs") {
+    return '<span class="room-art room-art--soft-chairs" aria-hidden="true"><i></i><b></b></span>';
+  }
+  if (kind === "pop-it") {
+    return '<span class="room-art room-art--pop-it" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+  }
+  if (kind === "squish") {
+    return '<span class="room-art room-art--squish" aria-hidden="true"><i></i></span>';
+  }
+  if (kind === "spinner") {
+    return '<span class="room-art room-art--spinner" aria-hidden="true"><i></i><b></b></span>';
+  }
+  if (kind === "books") {
+    return '<span class="room-art room-art--books" aria-hidden="true"><i></i><b></b></span>';
+  }
+  if (kind === "game-console") {
+    return '<span class="room-art room-art--game-console" aria-hidden="true"><i></i><b></b></span>';
+  }
+  return '<span aria-hidden="true">' + fallback + '</span>';
 }
 
 function findRoomForInventoryItem(itemId) {
@@ -1042,21 +1089,27 @@ function findRoomForInventoryItem(itemId) {
 }
 
 function renderRoomInventory() {
-  const movable = state.roomInventoryItems.filter(function (item) { return roomDecorationKind(item) === "generic"; });
-  elements.roomInventory.hidden = !state.roomEditing;
-  if (!state.roomEditing) return;
-  if (!movable.length) {
-    elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь интерьера</span><small>Новые предметы из лавки появятся здесь.</small></div>';
+  const inventory = state.roomInventoryItems.filter(function (item) { return !isPinnedRoomDecoration(item); });
+  elements.roomInventory.hidden = false;
+  if (!inventory.length) {
+    elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь комнаты</span><small>Пока пусто — предметы из лавки появятся здесь.</small></div>';
     return;
   }
-  elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь интерьера</span><small>Добавь предмет в эту комнату или перенеси его между комнатами.</small></div><div class="room-inventory__list">' + movable.map(function (item) {
+  const slotSize = inventory.length <= 8 ? 54 : inventory.length <= 16 ? 47 : inventory.length <= 30 ? 41 : 36;
+  elements.roomInventory.style.setProperty("--inventory-slot-size", slotSize + "px");
+  elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь · ' + inventory.length + '</span><small>' + (state.roomEditing ? 'Нажмите предмет, чтобы поставить его в эту комнату.' : 'Включите настройку интерьера, чтобы расставлять предметы.') + '</small></div><div class="room-inventory__grid">' + inventory.map(function (item) {
     const itemId = roomInventoryItemId(item);
     const room = findRoomForInventoryItem(itemId);
-    const inCurrentRoom = room && room.id === state.activeRoomId;
+    const inCurrentRoom = Boolean(room && room.id === state.activeRoomId);
     const imageUrl = getAccessoryImageUrl(item);
-    const visual = imageUrl ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />' : '<span aria-hidden="true">' + roomItemFallback(item, "⌂") + '</span>';
-    const action = inCurrentRoom ? "Убрать в инвентарь" : room ? "Перенести сюда" : "Поставить в комнату";
-    return '<article class="room-inventory__item' + (inCurrentRoom ? ' is-in-room' : '') + '"><span class="room-inventory__visual">' + visual + '</span><div><strong>' + escapeHtml(item.title) + '</strong><small>' + (room ? (inCurrentRoom ? "Уже в этой комнате" : "Сейчас: " + escapeHtml(room.title)) : "Пока не размещён") + '</small></div><button type="button" data-room-inventory-item="' + itemId + '">' + action + '</button></article>';
+    const kind = roomDecorationKind(item);
+    const visual = imageUrl
+      ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
+      : roomDecorationVisual(item, kind, roomItemFallback(item, "⌂"));
+    const location = room ? (inCurrentRoom ? "Уже в этой комнате" : "Сейчас: " + room.title) : "Пока не размещён";
+    const action = state.roomEditing ? (inCurrentRoom ? "Нажмите, чтобы убрать в инвентарь" : "Нажмите, чтобы поставить здесь") : "Включите настройку интерьера, чтобы перемещать предметы";
+    const tip = item.title + ". " + (item.description || "Предмет для комнаты героя.") + " " + location + ". " + action + ".";
+    return '<button class="room-inventory__slot room-inventory__slot--' + kind + (inCurrentRoom ? ' is-in-room' : '') + '" type="button" data-room-inventory-item="' + itemId + '" data-tooltip="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '" aria-disabled="' + String(!state.roomEditing) + '"><span class="room-inventory__visual">' + visual + '</span></button>';
   }).join("") + '</div>';
 }
 
@@ -1102,13 +1155,13 @@ function renderRoomNavigation() {
 
 function renderRoom() {
   const pinned = state.activeRoomId === "main"
-    ? state.roomInventoryItems.filter(function (item) { return roomDecorationKind(item) !== "generic"; })
+    ? state.roomInventoryItems.filter(isPinnedRoomDecoration)
     : [];
   const placed = Object.keys(roomItems(state.activeRoomId))
     .filter(function (itemId) { return !ROOM_CORE_ITEM_IDS.has(itemId); })
     .map(function (itemId) {
       const item = state.roomInventoryItems.find(function (candidate) { return roomInventoryItemId(candidate) === itemId; });
-      return item ? { item: item, itemId: itemId, kind: "generic" } : null;
+      return item ? { item: item, itemId: itemId, kind: roomDecorationKind(item) } : null;
     })
     .filter(Boolean);
   const activeCount = pinned.length + placed.length;
@@ -1121,13 +1174,12 @@ function renderRoom() {
   }).join("");
   const placedMarkup = placed.map(function (entry, index) {
     const position = roomPosition(entry.itemId);
-    const visual = roomDecorationVisual(entry.item, "generic", roomItemFallback(entry.item, ["⌂", "✿", "☀", "☕", "✦"][index % 5]));
-    return '<div class="room-decoration room-decoration--generic" data-room-item="' + entry.itemId + '" data-room-surface="' + position.surface + '" aria-label="' + escapeHtml(entry.item.title) + '" title="' + escapeHtml(entry.item.title) + '">' + visual + '</div>';
+    const visual = roomDecorationVisual(entry.item, entry.kind, roomItemFallback(entry.item, ["⌂", "✿", "☀", "☕", "✦"][index % 5]));
+    return '<div class="room-decoration room-decoration--generic room-decoration--' + entry.kind + '" data-room-item="' + entry.itemId + '" data-room-surface="' + position.surface + '" aria-label="' + escapeHtml(entry.item.title) + '" title="' + escapeHtml(entry.item.title) + '">' + visual + '</div>';
   }).join("");
   elements.roomDecorations.innerHTML = pinnedMarkup + placedMarkup;
   renderRoomNavigation();
   applyRoomLayout();
-  renderRoomInventory();
 }
 
 function changeRoom(direction) {
@@ -1599,7 +1651,7 @@ function wireEvents() {
   elements.roomNext.addEventListener("click", function () { changeRoom(1); });
   elements.roomInventory.addEventListener("click", function (event) {
     const button = event.target.closest("[data-room-inventory-item]");
-    if (button && !button.disabled) placeInventoryItem(button.dataset.roomInventoryItem);
+    if (button && state.roomEditing) placeInventoryItem(button.dataset.roomInventoryItem);
   });
   elements.roomStage.addEventListener("pointerdown", startRoomDrag);
   elements.roomStage.addEventListener("pointermove", moveRoomDrag);
