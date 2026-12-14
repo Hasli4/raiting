@@ -304,12 +304,22 @@
 .room-item-editor__remove { justify-self: end; border: 1px solid #e6aaa0; border-radius: 9px; padding: 6px 10px; color: #a9473b; background: #fff3ef; font: inherit; font-size: 11px; font-weight: 900; }
 .room-item-editor__remove:hover { color: #fff; background: #bd594a; }
 .room-item-editor__color { display:flex; align-items:center; justify-self:end; gap:9px; color:#54705a; font-size:11px; font-weight:900; }
-.room-item-editor__color input { width:42px; height:30px; border:1px solid #bfd4b2; border-radius:8px; padding:2px; background:#fff; }
-.room-decoration.room-decoration--kitchen-cabinet, .room-decoration.room-decoration--stool, .room-decoration.room-decoration--armchair, .room-decoration.room-decoration--mini-fridge, .room-decoration.room-decoration--retro-fridge, .room-decoration.room-decoration--dining-table, .room-decoration.room-decoration--pop-it, .room-decoration.room-decoration--squish, .room-decoration.room-decoration--spinner, .room-decoration.room-decoration--books, .room-decoration.room-decoration--game-console { border: 0; border-radius: 0; background: transparent !important; box-shadow: none; }
+.room-item-editor__color input[type="color"] { width:34px; height:30px; border:1px solid #bfd4b2; border-radius:8px; padding:2px; background:#fff; }
+.room-item-editor__swatches { display:flex; align-items:center; gap:5px; }
+.room-item-editor__swatches button { width:22px; height:22px; border:2px solid #fff; border-radius:50%; background:var(--swatch); box-shadow:0 0 0 1px #b8cbae; }
+.room-item-editor__swatches button.is-selected { box-shadow:0 0 0 2px #173d33; }
+.room-item-editor__swatches button:hover, .room-item-editor__swatches button:focus-visible { transform:scale(1.13); box-shadow:0 0 0 2px #315b42; }
+.room-item-editor__surface { display:flex; align-items:center; justify-self:end; gap:8px; color:#54705a; font-size:11px; font-weight:900; }
+.room-item-editor__surface select { border:1px solid #bfd4b2; border-radius:8px; padding:6px 8px; color:#315b42; background:#fff; font:inherit; }
+.room-decoration.room-decoration--kitchen-cabinet, .room-decoration.room-decoration--stool, .room-decoration.room-decoration--armchair, .room-decoration.room-decoration--mini-fridge, .room-decoration.room-decoration--retro-fridge, .room-decoration.room-decoration--dining-table, .room-decoration.room-decoration--pop-it, .room-decoration.room-decoration--squish, .room-decoration.room-decoration--spinner, .room-decoration.room-decoration--books, .room-decoration.room-decoration--game-console, .room-decoration.room-decoration--television, .room-decoration.room-decoration--floor-shelf, .room-decoration.room-decoration--wall-shelf { border: 0; border-radius: 0; background: transparent !important; box-shadow: none; }
+.room-decoration[data-room-item^="purchase-"] .room-art:not(.room-art--kitchen-cabinet), .room-decoration[data-room-item^="purchase-"] > img { filter: var(--room-item-filter, none); }
 .room-decoration--kitchen-cabinet, .room-decoration--stool { width: 90px; height: 100px; }
 .room-decoration--armchair { width: 104px; height: 116px; }
+.room-decoration--television { width: 120px; height: 102px; }
+.room-decoration--floor-shelf { width: 100px; height: 122px; }
+.room-decoration--wall-shelf { width: 114px; height: 88px; }
 .room-art--kitchen-cabinet, .room-art--stool, .room-art--armchair, .room-art--dining-table { inset: 0; background: transparent; }
-.room-art--kitchen-cabinet i { position: absolute; left: 8px; right: 8px; bottom: 12px; height: 58px; border: 3px solid color-mix(in srgb,var(--cabinet-color,#bd8b5e),#49372c 35%); border-radius: 7px; background: linear-gradient(90deg,var(--cabinet-color,#bd8b5e),color-mix(in srgb,var(--cabinet-color,#bd8b5e),white 28%) 48%,color-mix(in srgb,var(--cabinet-color,#bd8b5e),#49372c 20%)); box-shadow: inset 0 5px 0 color-mix(in srgb,var(--cabinet-color,#bd8b5e),white 48%), 0 7px 0 color-mix(in srgb,var(--cabinet-color,#bd8b5e),#49372c 48%), 0 12px 9px #55452d33; }
+.room-art--kitchen-cabinet i { position: absolute; left: 8px; right: 8px; bottom: 12px; height: 58px; border: 3px solid color-mix(in srgb,var(--room-item-color,#bd8b5e),#49372c 35%); border-radius: 7px; background: linear-gradient(90deg,var(--room-item-color,#bd8b5e),color-mix(in srgb,var(--room-item-color,#bd8b5e),white 28%) 48%,color-mix(in srgb,var(--room-item-color,#bd8b5e),#49372c 20%)); box-shadow: inset 0 5px 0 color-mix(in srgb,var(--room-item-color,#bd8b5e),white 48%), 0 7px 0 color-mix(in srgb,var(--room-item-color,#bd8b5e),#49372c 48%), 0 12px 9px #55452d33; }
 .room-art--kitchen-cabinet i::before { content:""; position:absolute; inset:24px 0 auto; border-top:3px solid #8e6347; }
 .room-art--kitchen-cabinet i::after { content:""; position:absolute; top:10px; left:30px; width:4px; height:8px; border-radius:4px; background:#75503a; box-shadow:20px 0 #75503a; }
 .room-art--kitchen-cabinet b { position:absolute; bottom:6px; left:17px; width:8px; height:8px; border-radius:2px; background:#68442f; box-shadow:47px 0 #68442f; }
@@ -319,6 +329,18 @@
 .room-art--armchair i::before { content:""; position:absolute; left:-13px; top:19px; width:14px; height:35px; border-radius:10px; background:#547c70; box-shadow:68px 0 #547c70; }
 .room-art--armchair i::after { content:""; position:absolute; left:8px; right:8px; bottom:-16px; height:14px; border-radius:5px; background:#416459; }
 .room-art--armchair b { position:absolute; left:31px; bottom:3px; width:6px; height:18px; background:#694c39; box-shadow:36px 0 #694c39; }
+.room-art--television { inset:0; background:transparent; }
+.room-art--television i { position:absolute; left:8px; right:8px; top:5px; height:68px; border:5px solid #49545a; border-radius:8px; background:linear-gradient(145deg,#9ed4d3,#385b68 60%,#263d4a); box-shadow:inset 0 0 0 2px #c8d8ca, 0 7px 0 #303c42, 0 12px 9px #40382d44; }
+.room-art--television i::after { content:""; position:absolute; right:8px; bottom:6px; left:8px; height:2px; background:#b8d7ce88; box-shadow:0 -10px #b8d7ce44; }
+.room-art--television b { position:absolute; left:49px; bottom:4px; width:14px; height:22px; background:#4d5657; }
+.room-art--television b::after { content:""; position:absolute; left:-18px; bottom:0; width:50px; height:5px; border-radius:5px; background:#3d4849; }
+.room-art--floor-shelf, .room-art--wall-shelf { inset:0; background:transparent; }
+.room-art--floor-shelf i, .room-art--wall-shelf i { position:absolute; left:12px; width:76px; height:7px; border-radius:3px; background:linear-gradient(#d5ad76,#895a3e); box-shadow:0 3px 4px #46372233; }
+.room-art--floor-shelf i:nth-child(1) { bottom:20px; } .room-art--floor-shelf i:nth-child(2) { bottom:56px; } .room-art--floor-shelf i:nth-child(3) { bottom:92px; }
+.room-art--floor-shelf b { position:absolute; bottom:5px; left:15px; width:6px; height:105px; background:#76513b; box-shadow:70px 0 #76513b; }
+.room-art--wall-shelf i { left:5px; width:104px; height:8px; }
+.room-art--wall-shelf i:nth-child(1) { bottom:16px; } .room-art--wall-shelf i:nth-child(2) { bottom:40px; } .room-art--wall-shelf i:nth-child(3) { bottom:64px; }
+.room-art--wall-shelf b { position:absolute; bottom:14px; left:12px; width:5px; height:56px; background:#76513b; box-shadow:88px 0 #76513b; }
 .room-art--dining-table i { top:15px; left:9px; width:120px; height:23px; border:3px solid #68412e; border-radius:5px; background:linear-gradient(#e1b779,#ad7243); box-shadow:inset 0 5px #f3d9a1, 0 5px 0 #75452f; }
 .room-art--dining-table b { bottom:0; left:26px; width:8px; height:52px; background:#75452f; box-shadow:78px 0 #75452f; }
 .room-art--pop-it i { border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff9 0 18%,#9f83cf 20% 65%,#7560ad 68%); box-shadow:inset 0 2px 2px #fff8, 0 2px 2px #61518a88; }
@@ -336,6 +358,7 @@
 .room-inventory__slot:hover, .room-inventory__slot:focus-visible { z-index: 20; border-color: #60945f; background: #f4f9e9; outline: none; box-shadow: 0 0 0 3px rgba(96,148,95,.18), 0 4px 8px rgba(45,76,45,.16); }
 .room-inventory__slot[aria-disabled="true"] { cursor: default; }
 .room-inventory__slot.is-in-room { border-color: #6fa368; background: linear-gradient(145deg, #e8f4dc, #d6ebcf); }
+.room-inventory__count { position:absolute; top:-5px; right:-5px; z-index:2; min-width:20px; height:20px; display:grid; place-items:center; border:2px solid #fffdf6; border-radius:999px; padding:0 4px; color:#fff; background:#315b42; box-shadow:0 2px 5px #263e3055; font-size:9px; font-weight:900; }
 .room-inventory__slot[data-tooltip]::after { position: absolute; z-index: 30; bottom: calc(100% + 8px); left: 0; width: max-content; max-width: 230px; padding: 8px 10px; border: 1px solid rgba(118,145,102,.34); border-radius: 9px; color: #315342; background: rgba(255,253,241,.98); box-shadow: 0 6px 18px rgba(45,76,45,.2); content: attr(data-tooltip); font-size: 10px; font-weight: 700; line-height: 1.35; opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity .14s ease, transform .14s ease; white-space: normal; }
 .room-inventory__slot[data-tooltip]:hover::after, .room-inventory__slot[data-tooltip]:focus-visible::after { opacity: 1; transform: translateY(0); }
 .room-inventory__visual { position: relative; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 7px; color: #54845a; background: #edf4e8; font-size: 18px; }
@@ -476,6 +499,9 @@
   .room-decoration--stools { width: 100px; height: 74px; transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(.62) scale(var(--room-scale, 1)); }
   .room-decoration--mini-fridge, .room-decoration--retro-fridge { width: 76px; height: 118px; transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(.62) scale(var(--room-scale, 1)); }
   .room-decoration--dining-table { width: 138px; height: 92px; transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(.62) scale(var(--room-scale, 1)); }
+  .room-decoration--television { width:120px; height:102px; transform:translate(-50%,50%) rotate(var(--room-rotation,0deg)) scale(.62) scale(var(--room-scale,1)); }
+  .room-decoration--floor-shelf { width:100px; height:122px; transform:translate(-50%,50%) rotate(var(--room-rotation,0deg)) scale(.62) scale(var(--room-scale,1)); }
+  .room-decoration--wall-shelf { width:114px; height:88px; transform:translate(-50%,50%) rotate(var(--room-rotation,0deg)) scale(.62) scale(var(--room-scale,1)); }
   .room-decoration--soft-chairs { width: 134px; height: 92px; transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(.62) scale(var(--room-scale, 1)); }
   .room-decoration--pop-it, .room-decoration--squish, .room-decoration--spinner, .room-decoration--books, .room-decoration--game-console { width: 78px; height: 78px; transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(.62) scale(var(--room-scale, 1)); }
   .room-decoration.room-decoration--moss-rug { transform: translate(-50%, 50%) perspective(130px) rotateX(42deg) rotate(-2deg) rotate(var(--room-rotation, 0deg)) scale(.62) scale(var(--room-scale, 1)); }

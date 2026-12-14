@@ -8,7 +8,7 @@
     <link rel="icon" href="favicon.svg?v=forest-v1" type="image/svg+xml" />
     <title>Личный кабинет · Лес открытий</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="account.css?v=room-inventory-angle-v2-20261214" />
+    <link rel="stylesheet" href="account.css?v=room-colors-television-shelves-v1-20261214" />
   </head>  
   <body class="account-page">
     <header class="account-header">
@@ -122,7 +122,19 @@
                 <label>Поворот <input id="roomItemRotation" type="range" min="-180" max="180" step="1" value="0" /><output id="roomItemRotationValue" for="roomItemRotation">0°</output><input id="roomItemRotationNumber" type="number" min="-180" max="180" step="1" value="0" aria-label="Угол поворота в градусах" /></label>
                 <button type="button" data-room-rotate="increase" aria-label="Повернуть предмет вправо">↻</button>
               </div>
-              <label class="room-item-editor__color" id="roomItemColorLabel" hidden>Цвет тумбы <input id="roomItemColor" type="color" value="#bd8b5e" /></label>
+              <label class="room-item-editor__color" id="roomItemColorLabel" hidden>Цвет объекта
+                <span class="room-item-editor__swatches" aria-label="Стандартные цвета">
+                  <button type="button" data-room-color="#bd8b5e" style="--swatch:#bd8b5e" aria-label="Дерево" title="Дерево"></button>
+                  <button type="button" data-room-color="#70aa78" style="--swatch:#70aa78" aria-label="Листва" title="Листва"></button>
+                  <button type="button" data-room-color="#73aaca" style="--swatch:#73aaca" aria-label="Небесный" title="Небесный"></button>
+                  <button type="button" data-room-color="#d77b70" style="--swatch:#d77b70" aria-label="Коралловый" title="Коралловый"></button>
+                  <button type="button" data-room-color="#9c80bd" style="--swatch:#9c80bd" aria-label="Сиреневый" title="Сиреневый"></button>
+                </span>
+                <input id="roomItemColor" type="color" value="#bd8b5e" aria-label="Произвольный цвет объекта" />
+              </label>
+              <label class="room-item-editor__surface" id="roomItemSurfaceLabel" hidden>Размещение
+                <select id="roomItemSurface"><option value="floor">На полу</option><option value="wall">На стене</option></select>
+              </label>
               <button class="room-item-editor__remove" type="button" id="roomItemRemove" hidden>× Убрать предмет</button>
             </div>
           </div>
@@ -265,6 +277,6 @@
     </dialog>
 
     <script src="app.config.js"></script>
-    <script type="module" src="js/account.js?v=room-inventory-angle-v2-20261214"></script>
+    <script type="module" src="js/account.js?v=room-colors-television-shelves-v1-20261214"></script>
   </body>
 </html>

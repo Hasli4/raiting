@@ -63,7 +63,10 @@ const SHOP_ITEM_FALLBACKS = {
   "сквиш": "🧸",
   "спиннер": "🌀",
   "книги приключений": "📚",
-  "игровая консоль ps5": "🎮"
+  "игровая консоль ps5": "🎮",
+  "телевизор": "📺",
+  "стеллаж напольный": "📚",
+  "полка настенная": "🪵"
 };
 
 const ATTACHMENT_SLOT_LABELS = {
@@ -152,6 +155,8 @@ const elements = {
   roomItemRemove: document.querySelector("#roomItemRemove"),
   roomItemColor: document.querySelector("#roomItemColor"),
   roomItemColorLabel: document.querySelector("#roomItemColorLabel"),
+  roomItemSurface: document.querySelector("#roomItemSurface"),
+  roomItemSurfaceLabel: document.querySelector("#roomItemSurfaceLabel"),
   roomItemScale: document.querySelector("#roomItemScale"),
   roomItemScaleValue: document.querySelector("#roomItemScaleValue"),
   roomItemRotation: document.querySelector("#roomItemRotation"),
@@ -633,6 +638,9 @@ function roomDecorationKind(item) {
   if (title === "мини-холодильник") return "mini-fridge";
   if (title === "деревянный обеденный стол") return "dining-table";
   if (title === "кресло" || title === "мягкие стулья") return "armchair";
+  if (title === "телевизор") return "television";
+  if (title === "стеллаж напольный") return "floor-shelf";
+  if (title === "полка настенная") return "wall-shelf";
   if (title === "ретро-холодильник") return "retro-fridge";
   if (title === "поп-ит") return "pop-it";
   if (title === "сквиш") return "squish";
@@ -653,6 +661,21 @@ function roomItemFallback(item, fallback) {
 function clampRoomValue(value, min, max, fallback) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+}
+
+function roomColorHue(hexColor) {
+  const hex = String(hexColor || "#bd8b5e").replace("#", "");
+  const channels = [0, 2, 4].map(function (offset) { return parseInt(hex.slice(offset, offset + 2), 16) / 255; });
+  const max = Math.max.apply(null, channels);
+  const min = Math.min.apply(null, channels);
+  const delta = max - min;
+  let hue = 0;
+  if (delta) {
+    if (max === channels[0]) hue = 60 * (((channels[1] - channels[2]) / delta) % 6);
+    else if (max === channels[1]) hue = 60 * ((channels[2] - channels[0]) / delta + 2);
+    else hue = 60 * ((channels[0] - channels[1]) / delta + 4);
+  }
+  return (hue + 360) % 360;
 }
 
 function roomInventoryItemId(item) {
@@ -710,11 +733,13 @@ function roomItemDefinition(itemId, roomId) {
   const inventoryItem = state.roomInventoryItems.find(function (item) { return roomInventoryItemId(item) === itemId; });
   if (!inventoryItem) return null;
   const index = Math.max(0, state.roomInventoryItems.indexOf(inventoryItem));
+  const kind = roomDecorationKind(inventoryItem);
+  const surface = kind === "wall-shelf" ? "wall" : "floor";
   return {
     id: itemId,
     label: inventoryItem.title,
-    fallback: { x: 30 + (index * 17) % 45, y: 18 },
-    surface: "floor",
+    fallback: { x: 30 + (index * 17) % 45, y: surface === "wall" ? 62 : 18 },
+    surface: surface,
     inventoryItem: inventoryItem,
     roomId: roomId
   };
@@ -725,7 +750,10 @@ function roomPosition(itemId, roomId) {
   const definition = roomItemDefinition(itemId, targetRoomId);
   if (!definition) return { x: 50, y: 15, scale: 1, rotation: 0, surface: "floor" };
   const stored = roomItems(targetRoomId)[itemId] || {};
-  const surface = definition.core ? definition.surface : (stored.surface === "wall" ? "wall" : "floor");
+  const kind = definition.inventoryItem ? roomDecorationKind(definition.inventoryItem) : "";
+  const surface = definition.core ? definition.surface : kind === "television"
+    ? (stored.surface === "wall" ? "wall" : "floor")
+    : definition.surface;
   const bounds = ROOM_LAYOUT_BOUNDS[surface];
   return {
     x: Math.round(clampRoomValue(stored.x, bounds.xMin, bounds.xMax, definition.fallback.x) * 10) / 10,
@@ -864,8 +892,10 @@ function renderRoomItemEditor() {
   const visible = state.roomEditing && Boolean(definition);
   elements.roomItemEditor.hidden = !visible;
   elements.roomItemRemove.hidden = !visible || definition.core;
-  const isCabinet = visible && roomDecorationKind(definition.inventoryItem) === "kitchen-cabinet";
-  elements.roomItemColorLabel.hidden = !isCabinet;
+  const isFurniture = visible && !definition.core;
+  const isTelevision = isFurniture && roomDecorationKind(definition.inventoryItem) === "television";
+  elements.roomItemColorLabel.hidden = !isFurniture;
+  elements.roomItemSurfaceLabel.hidden = !isTelevision;
   if (!visible) return;
   const position = roomPosition(itemId);
   elements.roomItemEditorTitle.textContent = definition.label;
@@ -874,7 +904,12 @@ function renderRoomItemEditor() {
   elements.roomItemRotation.value = String(position.rotation);
   elements.roomItemRotationValue.textContent = position.rotation + "°";
   elements.roomItemRotationNumber.value = String(position.rotation);
-  if (isCabinet) elements.roomItemColor.value = position.color;
+  if (isFurniture) elements.roomItemColor.value = position.color;
+  if (isTelevision) elements.roomItemSurface.value = position.surface;
+  elements.roomItemEditor.querySelectorAll("[data-room-color]").forEach(function (swatch) {
+    swatch.classList.toggle("is-selected", isFurniture && swatch.dataset.roomColor.toLowerCase() === position.color.toLowerCase());
+    swatch.setAttribute("aria-pressed", String(isFurniture && swatch.dataset.roomColor.toLowerCase() === position.color.toLowerCase()));
+  });
 }
 
 function applyRoomLayout() {
@@ -886,7 +921,8 @@ function applyRoomLayout() {
     item.style.setProperty("--room-y", position.y + "%");
     item.style.setProperty("--room-scale", String(position.scale));
     item.style.setProperty("--room-rotation", position.rotation + "deg");
-    item.style.setProperty("--cabinet-color", position.color);
+    item.style.setProperty("--room-item-color", position.color);
+    item.style.setProperty("--room-item-filter", "grayscale(.45) sepia(.75) saturate(1.7) hue-rotate(" + (roomColorHue(position.color) - 30) + "deg)");
     item.tabIndex = state.roomEditing ? 0 : -1;
     item.setAttribute("aria-grabbed", "false");
     item.classList.toggle("is-selected", state.roomEditing && itemId === state.roomSelectedId);
@@ -904,7 +940,10 @@ function updateRoomItem(itemId, patch) {
   const definition = roomItemDefinition(itemId, state.activeRoomId);
   if (!definition) return;
   const current = roomPosition(itemId);
-  const surface = definition.core ? definition.surface : (patch.surface === "wall" ? "wall" : current.surface);
+  const kind = definition.inventoryItem ? roomDecorationKind(definition.inventoryItem) : "";
+  const surface = definition.core ? definition.surface : kind === "television"
+    ? (patch.surface === "wall" ? "wall" : "floor")
+    : definition.surface;
   const bounds = ROOM_LAYOUT_BOUNDS[surface];
   const items = { ...roomItems(state.activeRoomId) };
   items[itemId] = {
@@ -1093,6 +1132,12 @@ function roomDecorationVisual(item, kind, fallback) {
   if (kind === "game-console") {
     return '<span class="room-art room-art--game-console" aria-hidden="true"><i></i><b></b></span>';
   }
+  if (kind === "television") {
+    return '<span class="room-art room-art--television" aria-hidden="true"><i></i><b></b></span>';
+  }
+  if (kind === "floor-shelf" || kind === "wall-shelf") {
+    return '<span class="room-art room-art--' + kind + '" aria-hidden="true"><i></i><i></i><i></i><b></b></span>';
+  }
   return '<span aria-hidden="true">' + fallback + '</span>';
 }
 
@@ -1104,26 +1149,32 @@ function renderRoomInventory() {
   const inventory = state.roomInventoryItems.filter(function (item) {
     return !isPinnedRoomDecoration(item) && !findRoomForInventoryItem(roomInventoryItemId(item));
   });
+  const grouped = new Map();
+  inventory.forEach(function (item) {
+    const key = String(item.item_id || item.title).toLocaleLowerCase("ru");
+    const group = grouped.get(key);
+    if (group) group.count += 1;
+    else grouped.set(key, { item: item, count: 1 });
+  });
+  const slots = Array.from(grouped.values());
   elements.roomInventory.hidden = !state.roomEditing;
-  if (!inventory.length) {
+  if (!slots.length) {
     elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь комнаты</span><small>Пока пусто — предметы из лавки появятся здесь.</small></div>';
     return;
   }
-  const slotSize = inventory.length <= 8 ? 54 : inventory.length <= 16 ? 47 : inventory.length <= 30 ? 41 : 36;
+  const slotSize = slots.length <= 8 ? 54 : slots.length <= 16 ? 47 : slots.length <= 30 ? 41 : 36;
   elements.roomInventory.style.setProperty("--inventory-slot-size", slotSize + "px");
-  elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь · ' + inventory.length + '</span><small>' + (state.roomEditing ? 'Нажмите предмет, чтобы поставить его в эту комнату.' : 'Включите настройку интерьера, чтобы расставлять предметы.') + '</small></div><div class="room-inventory__grid">' + inventory.map(function (item) {
+  elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь · ' + slots.length + ' видов</span><small>Нажмите значок, чтобы поставить одну копию. Число на значке показывает, сколько свободных копий осталось.</small></div><div class="room-inventory__grid">' + slots.map(function (group) {
+    const item = group.item;
     const itemId = roomInventoryItemId(item);
-    const room = findRoomForInventoryItem(itemId);
-    const inCurrentRoom = Boolean(room && room.id === state.activeRoomId);
     const imageUrl = getAccessoryImageUrl(item);
     const kind = roomDecorationKind(item);
     const visual = imageUrl
       ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
       : roomDecorationVisual(item, kind, roomItemFallback(item, "⌂"));
-    const location = room ? (inCurrentRoom ? "Уже в этой комнате" : "Сейчас: " + room.title) : "Пока не размещён";
-    const action = state.roomEditing ? (inCurrentRoom ? "Нажмите, чтобы убрать в инвентарь" : "Нажмите, чтобы поставить здесь") : "Включите настройку интерьера, чтобы перемещать предметы";
-    const tip = item.title + ". " + (item.description || "Предмет для комнаты героя.") + " " + location + ". " + action + ".";
-    return '<button class="room-inventory__slot room-inventory__slot--' + kind + (inCurrentRoom ? ' is-in-room' : '') + '" type="button" data-room-inventory-item="' + itemId + '" data-tooltip="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '" aria-disabled="' + String(!state.roomEditing) + '"><span class="room-inventory__visual">' + visual + '</span></button>';
+    const action = "Нажмите, чтобы поставить одну копию в эту комнату";
+    const tip = item.title + " · свободно копий: " + group.count + ". " + (item.description || "Предмет для комнаты героя.") + " " + action + ".";
+    return '<button class="room-inventory__slot room-inventory__slot--' + kind + '" type="button" data-room-inventory-item="' + itemId + '" data-tooltip="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '" aria-disabled="' + String(!state.roomEditing) + '"><span class="room-inventory__visual">' + visual + '</span>' + (group.count > 1 ? '<span class="room-inventory__count">×' + group.count + '</span>' : '') + '</button>';
   }).join("") + '</div>';
 }
 
@@ -1144,7 +1195,9 @@ function placeInventoryItem(itemId) {
     }
     const items = { ...roomItems(state.activeRoomId) };
     const index = Object.keys(items).filter(function (key) { return !ROOM_CORE_ITEM_IDS.has(key); }).length;
-    items[itemId] = { x: 30 + (index * 17) % 45, y: 18, scale: 1, rotation: 0, surface: "floor" };
+    const definition = roomItemDefinition(itemId, state.activeRoomId);
+    const surface = definition.surface || "floor";
+    items[itemId] = { x: 30 + (index * 17) % 45, y: surface === "wall" ? 62 : 18, scale: 1, rotation: 0, surface: surface, color: "#bd8b5e" };
     updateRoomItems(state.activeRoomId, items);
     state.roomSelectedId = itemId;
   }
@@ -1724,6 +1777,22 @@ function wireEvents() {
       surface: current.surface, color: elements.roomItemColor.value
     });
     applyRoomLayout();
+  });
+  elements.roomItemEditor.addEventListener("click", function (event) {
+    const swatch = event.target.closest("[data-room-color]");
+    if (!swatch || !state.roomEditing || !state.roomSelectedId) return;
+    elements.roomItemColor.value = swatch.dataset.roomColor;
+    elements.roomItemColor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  elements.roomItemSurface.addEventListener("change", function () {
+    if (!state.roomEditing || !state.roomSelectedId) return;
+    const current = roomPosition(state.roomSelectedId);
+    const surface = elements.roomItemSurface.value === "wall" ? "wall" : "floor";
+    updateRoomItem(state.roomSelectedId, {
+      x: current.x, y: surface === "wall" ? 62 : 18, scale: current.scale,
+      rotation: current.rotation, surface: surface, color: current.color
+    });
+    renderRoom();
   });
   elements.roomItemEditor.addEventListener("click", function (event) {
     if (event.target.closest("#roomItemRemove")) {
