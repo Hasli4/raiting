@@ -750,9 +750,7 @@ function roomPosition(itemId, roomId) {
   if (!definition) return { x: 50, y: 15, scale: 1, rotation: 0, surface: "floor" };
   const stored = roomItems(targetRoomId)[itemId] || {};
   const kind = definition.inventoryItem ? roomDecorationKind(definition.inventoryItem) : "";
-  const surface = definition.core ? definition.surface : kind === "television"
-    ? (stored.surface === "wall" ? "wall" : "floor")
-    : definition.surface;
+  const surface = stored.surface === "wall" || stored.surface === "floor" ? stored.surface : definition.surface;
   const bounds = ROOM_LAYOUT_BOUNDS[surface];
   const defaultColor = kind === "moss-rug" ? "#70aa78" : "#bd8b5e";
   const color = /^#[0-9a-f]{6}$/i.test(stored.color || "") ? stored.color : defaultColor;
@@ -905,9 +903,8 @@ function renderRoomItemEditor() {
   elements.roomItemRemove.hidden = !visible || definition.core;
   const isFurniture = visible && !definition.core;
   const isColorable = isFurniture;
-  const isTelevision = isFurniture && roomDecorationKind(definition.inventoryItem) === "television";
   elements.roomItemColorLabel.hidden = !isColorable;
-  elements.roomItemSurfaceLabel.hidden = !isTelevision;
+  elements.roomItemSurfaceLabel.hidden = !visible;
   if (!visible) return;
   const position = roomPosition(itemId);
   elements.roomItemEditorTitle.textContent = definition.label;
@@ -917,7 +914,7 @@ function renderRoomItemEditor() {
   elements.roomItemRotationValue.textContent = position.rotation + "°";
   elements.roomItemRotationNumber.value = String(position.rotation);
   if (isColorable) elements.roomItemColor.value = position.color;
-  if (isTelevision) elements.roomItemSurface.value = position.surface;
+  elements.roomItemSurface.value = position.surface;
   elements.roomItemEditor.querySelectorAll("[data-room-color]").forEach(function (swatch) {
     swatch.classList.toggle("is-selected", isColorable && swatch.dataset.roomColor.toLowerCase() === position.color.toLowerCase());
     swatch.setAttribute("aria-pressed", String(isColorable && swatch.dataset.roomColor.toLowerCase() === position.color.toLowerCase()));
@@ -934,6 +931,7 @@ function applyRoomLayout() {
     item.style.setProperty("--room-scale", String(position.scale));
     item.style.setProperty("--room-rotation", position.rotation + "deg");
     item.style.setProperty("--room-item-color", position.color);
+    item.dataset.roomSurface = position.surface;
     item.style.zIndex = String(roomLayerForY(position.y));
     const shouldTint = !ROOM_CORE_ITEM_IDS.has(itemId);
     item.style.setProperty("--room-item-filter", shouldTint
@@ -956,10 +954,7 @@ function updateRoomItem(itemId, patch) {
   const definition = roomItemDefinition(itemId, state.activeRoomId);
   if (!definition) return;
   const current = roomPosition(itemId);
-  const kind = definition.inventoryItem ? roomDecorationKind(definition.inventoryItem) : "";
-  const surface = definition.core ? definition.surface : kind === "television"
-    ? (patch.surface === "wall" ? "wall" : "floor")
-    : definition.surface;
+  const surface = patch.surface === "wall" || patch.surface === "floor" ? patch.surface : current.surface;
   const bounds = ROOM_LAYOUT_BOUNDS[surface];
   const items = { ...roomItems(state.activeRoomId) };
   items[itemId] = {
@@ -1846,14 +1841,20 @@ function wireEvents() {
     if (!state.roomEditing || !state.roomSelectedId) return;
     const current = roomPosition(state.roomSelectedId);
     const surface = elements.roomItemSurface.value === "wall" ? "wall" : "floor";
-    const y = surface === "wall" ? 62 : 18;
+    const currentBounds = ROOM_LAYOUT_BOUNDS[current.surface];
+    const nextBounds = ROOM_LAYOUT_BOUNDS[surface];
+    const relativeY = Math.max(0, Math.min(1,
+      (current.y - currentBounds.yMin) / (currentBounds.yMax - currentBounds.yMin)
+    ));
+    const y = nextBounds.yMin + relativeY * (nextBounds.yMax - nextBounds.yMin);
+    const roomItem = elements.roomStage.querySelector('[data-room-item="' + state.roomSelectedId + '"]');
+    if (roomItem) roomItem.classList.add("is-changing-surface");
     updateRoomItem(state.roomSelectedId, {
       x: current.x, y: y, scale: current.scale,
       rotation: current.rotation, surface: surface, color: current.color
     });
-    const television = elements.roomStage.querySelector('[data-room-item="' + state.roomSelectedId + '"]');
-    if (television) television.dataset.roomSurface = surface;
     applyRoomLayout();
+    if (roomItem) window.setTimeout(function () { roomItem.classList.remove("is-changing-surface"); }, 420);
   });
   elements.roomItemEditor.addEventListener("click", function (event) {
     if (event.target.closest("#roomItemRemove")) {
