@@ -124,12 +124,12 @@
 .room-stage[data-room-id="quiet"] .room-stage__wall { background: radial-gradient(circle at 78% 18%, rgba(255,249,220,.88), transparent 18%), repeating-linear-gradient(90deg, rgba(255,255,255,.14) 0 1px, transparent 1px 47px), linear-gradient(145deg, #d9cbe2, #f5eedf 58%, #d5dfc8); }
 .room-stage[data-room-id="quiet"] .room-stage__floor { border-top-color: #b3a2bf; background: radial-gradient(ellipse at 50% 0%, rgba(255,255,226,.43), transparent 58%), repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 1px, transparent 1px 54px), linear-gradient(#d6cce1, #b7a6c8); }
 .room-stage:not([data-room-id="main"]) [data-room-core] { display: none; }
-.room-navigation { position: absolute; top: 50%; z-index: 12; width: 35px; height: 44px; border: 1px solid rgba(48, 94, 68, .23); border-radius: 13px; color: #315b42; background: rgba(255,253,240,.88); box-shadow: 0 4px 12px rgba(41, 74, 45, .15); font: inherit; font-size: 25px; line-height: 1; transition: transform .18s ease, background .18s ease, opacity .18s ease; transform: translateY(-50%); }
+.room-navigation { position: absolute; top: 50%; z-index: 120; width: 35px; height: 44px; border: 1px solid rgba(48, 94, 68, .23); border-radius: 13px; color: #315b42; background: rgba(255,253,240,.88); box-shadow: 0 4px 12px rgba(41, 74, 45, .15); font: inherit; font-size: 25px; line-height: 1; transition: transform .18s ease, background .18s ease, opacity .18s ease; transform: translateY(-50%); }
 .room-navigation:hover:not(:disabled) { background: #fffdf6; transform: translateY(-50%) scale(1.06); }
 .room-navigation:disabled { opacity: .35; cursor: default; }
 .room-navigation--previous { left: 12px; }
 .room-navigation--next { right: 12px; }
-.room-stage__room-title { position: absolute; top: 13px; left: 50%; z-index: 11; display: grid; justify-items: center; gap: 2px; min-width: 122px; padding: 7px 12px; border: 1px solid rgba(48, 94, 68, .15); border-radius: 13px; color: #315b42; background: rgba(255,253,240,.78); box-shadow: 0 3px 10px rgba(42, 71, 44, .08); transform: translateX(-50%); pointer-events: none; }
+.room-stage__room-title { position: absolute; top: 13px; left: 50%; z-index: 110; display: grid; justify-items: center; gap: 2px; min-width: 122px; padding: 7px 12px; border: 1px solid rgba(48, 94, 68, .15); border-radius: 13px; color: #315b42; background: rgba(255,253,240,.78); box-shadow: 0 3px 10px rgba(42, 71, 44, .08); transform: translateX(-50%); pointer-events: none; }
 .room-stage__room-title strong { font-size: 10px; }
 .room-stage__room-title span { color: #6a8370; font-size: 9px; font-weight: 900; }
 .room-stage.is-editing .room-navigation { opacity: 1; pointer-events: auto; }
@@ -181,8 +181,6 @@
 .room-character-preview.room-hero--sleeping svg { width: 104px; animation: roomHeroSleep 3.6s ease-in-out infinite; }
 .room-character-preview.room-hero--sleeping::after { bottom: 49px; left: -4px; width: 34px; height: 26px; content: "z z"; opacity: 1; color: #6d74a5; font-size: 10px; letter-spacing: -1px; transform: scale(1); animation: roomHeroSleepBubble 2.2s ease-in-out infinite; }
 .room-character-preview.room-hero--sleeping::before { top: 16px; left: -15px; right: auto; }
-.room-stage.is-hero-at-computer .room-computer { z-index: 5; }
-.room-stage.is-hero-at-computer .room-chair { z-index: 3; }
 .room-stage.is-editing .room-character-preview { opacity: .2; }
 .room-stage.is-editing .room-character-preview svg { animation: none; }
 @keyframes roomHeroIdle { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
@@ -200,7 +198,7 @@
 @media (prefers-reduced-motion: reduce) {
   .room-character-preview, .room-character-preview svg, .room-character-preview::before, .room-character-preview::after { transition: none; animation: none; }
 }
-.room-decorations { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.room-decorations { position: absolute; inset: 0; pointer-events: none; }
 .room-decoration { position: absolute; bottom: var(--room-y); left: var(--room-x); width: 51px; height: 51px; display: grid; place-items: center; overflow: hidden; border: 2px solid rgba(255,255,255,.75); border-radius: 15px; color: #4c7a58; background: #f1ecd4; box-shadow: 0 6px 0 rgba(55, 84, 51, .16), 0 11px 15px rgba(45, 72, 46, .14); transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(var(--room-scale, 1)); }
 .room-decoration:nth-child(even) { transform: translate(-50%, 50%) rotate(var(--room-rotation, 0deg)) scale(var(--room-scale, 1)); background: #e6f0dd; }
 .room-decoration img { width: 100%; height: 100%; object-fit: contain; }
@@ -278,7 +276,7 @@
 .room-decoration--achievement-shelf::after { position: absolute; bottom: -3px; left: 39px; color: #795a40; content: "будущие ачивки"; font-size: 8px; font-weight: 900; letter-spacing: .04em; white-space: nowrap; }
 @keyframes fireflyGlow { from { opacity: .63; transform: scale(.9); } to { opacity: 1; transform: scale(1.08); } }
 @keyframes fireflyBlink { from { opacity: .38; transform: scale(.7); } to { opacity: 1; transform: scale(1.18); } }
-.room-stage.is-editing::after { position: absolute; right: 14px; bottom: 12px; z-index: 8; padding: 6px 9px; border: 1px solid rgba(45, 96, 54, .18); border-radius: 999px; color: #41694d; background: rgba(255,253,238,.86); box-shadow: 0 3px 10px rgba(38, 76, 52, .1); content: "режим расстановки"; font-size: 9px; font-weight: 900; pointer-events: none; }
+.room-stage.is-editing::after { position: absolute; right: 14px; bottom: 12px; z-index: 110; padding: 6px 9px; border: 1px solid rgba(45, 96, 54, .18); border-radius: 999px; color: #41694d; background: rgba(255,253,238,.86); box-shadow: 0 3px 10px rgba(38, 76, 52, .1); content: "режим расстановки"; font-size: 9px; font-weight: 900; pointer-events: none; }
 .room-stage.is-editing [data-room-item] { position: absolute; z-index: 7; cursor: grab; outline: 2px dashed rgba(29, 91, 62, .68); outline-offset: 5px; touch-action: none; user-select: none; }
 .room-stage.is-editing [data-room-item].is-selected { outline: 3px solid #215d43; outline-offset: 7px; }
 .room-stage.is-editing [data-room-item]:focus-visible { outline: 3px solid #2f7351; outline-offset: 6px; }

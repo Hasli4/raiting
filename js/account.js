@@ -658,6 +658,10 @@ function clampRoomValue(value, min, max, fallback) {
   return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
 }
 
+function roomLayerForY(y) {
+  return Math.max(1, Math.min(100, Math.round(100 - Number(y))));
+}
+
 function roomColorHue(hexColor) {
   const hex = String(hexColor || "#bd8b5e").replace("#", "");
   const channels = [0, 2, 4].map(function (offset) { return parseInt(hex.slice(offset, offset + 2), 16) / 255; });
@@ -807,6 +811,7 @@ function applyRoomHeroBehavior(behaviorId) {
   hero.dataset.activity = current.id;
   hero.style.setProperty("--hero-x", target.x + "%");
   hero.style.setProperty("--hero-y", target.y + "%");
+  hero.style.zIndex = String(roomLayerForY(target.y));
   hero.setAttribute("aria-label", "Герой " + current.label);
   elements.roomStage.classList.toggle("is-hero-at-computer", current.id === "working");
   if (current.id === "working" || current.id === "sleeping") applyRoomHeroMood("");
@@ -929,6 +934,7 @@ function applyRoomLayout() {
     item.style.setProperty("--room-scale", String(position.scale));
     item.style.setProperty("--room-rotation", position.rotation + "deg");
     item.style.setProperty("--room-item-color", position.color);
+    item.style.zIndex = String(roomLayerForY(position.y));
     const shouldTint = !ROOM_CORE_ITEM_IDS.has(itemId);
     item.style.setProperty("--room-item-filter", shouldTint
       ? "grayscale(.45) sepia(.75) saturate(1.7) hue-rotate(" + (roomColorHue(position.color) - 30) + "deg)"
