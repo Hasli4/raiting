@@ -157,8 +157,6 @@ const elements = {
   roomItemColorLabel: document.querySelector("#roomItemColorLabel"),
   roomItemSurface: document.querySelector("#roomItemSurface"),
   roomItemSurfaceLabel: document.querySelector("#roomItemSurfaceLabel"),
-  roomItemRoom: document.querySelector("#roomItemRoom"),
-  roomItemRoomLabel: document.querySelector("#roomItemRoomLabel"),
   roomItemScale: document.querySelector("#roomItemScale"),
   roomItemScaleValue: document.querySelector("#roomItemScaleValue"),
   roomItemRotation: document.querySelector("#roomItemRotation"),
@@ -245,7 +243,6 @@ const ROOM_DEFAULT_LAYOUT = Object.freeze({
   bed: { x: 16, y: 19 },
   computer: { x: 82, y: 22 },
   chair: { x: 67, y: 10 },
-  moss_rug: { x: 47, y: 18 },
   firefly_lamp: { x: 25, y: 23 }
 });
 const ROOMS = Object.freeze([
@@ -253,7 +250,6 @@ const ROOMS = Object.freeze([
   { id: "main", title: "Основная комната", subtitle: "Первый дом героя" },
   { id: "ideas", title: "Комната идей", subtitle: "Пока свободна для будущих находок" }
 ]);
-const ROOM_IDS = new Set(ROOMS.map(function (room) { return room.id; }));
 const ROOM_CORE_ITEM_IDS = new Set(Object.keys(ROOM_DEFAULT_LAYOUT));
 const ROOM_ITEM_LABELS = Object.freeze({
   window: "Окно",
@@ -262,7 +258,6 @@ const ROOM_ITEM_LABELS = Object.freeze({
   bed: "Матрас",
   computer: "Старый компьютер",
   chair: "Табуретка",
-  moss_rug: "Коврик из мха",
   firefly_lamp: "Лампа-светлячок"
 });
 const ROOM_SURFACES = Object.freeze({
@@ -272,7 +267,6 @@ const ROOM_SURFACES = Object.freeze({
   bed: "floor",
   computer: "floor",
   chair: "floor",
-  moss_rug: "floor",
   firefly_lamp: "floor"
 });
 const ROOM_LAYOUT_BOUNDS = Object.freeze({
@@ -280,7 +274,6 @@ const ROOM_LAYOUT_BOUNDS = Object.freeze({
   floor: { xMin: 8, xMax: 92, yMin: 6, yMax: 48 }
 });
 const ROOM_DECORATION_CONFIG = Object.freeze({
-  "moss-rug": { itemId: "moss_rug", surface: "floor" },
   "firefly-lamp": { itemId: "firefly_lamp", surface: "floor" },
   "achievement-shelf": { itemId: "achievement_shelf", surface: "wall" }
 });
@@ -291,7 +284,7 @@ const ROOM_HERO_BEHAVIORS = Object.freeze([
   { id: "stretching", label: "делает разминку", duration: [4800, 6500], weight: 2 },
   { id: "looking", label: "задумчиво смотрит вокруг", duration: [5000, 7000], weight: 2 },
   { id: "window", label: "смотрит в окно", duration: [6200, 8600], weight: 2, itemId: "window" },
-  { id: "rug", label: "отдыхает на коврике", duration: [5600, 7900], weight: 1, itemId: "moss_rug" },
+  { id: "rug", label: "отдыхает на коврике", duration: [5600, 7900], weight: 1, itemId: "moss-rug" },
   { id: "sleeping", label: "отдыхает на матрасе", duration: [7000, 9800], weight: 1, itemId: "bed" }
 ]);
 const ROOM_HERO_MOODS = Object.freeze(["🙂", "🤩", "🤔", "😌", "💪", "💡"]);
@@ -653,7 +646,7 @@ function roomDecorationKind(item) {
 }
 
 function isPinnedRoomDecoration(item) {
-  return ["moss-rug", "firefly-lamp", "achievement-shelf"].includes(roomDecorationKind(item));
+  return ["firefly-lamp", "achievement-shelf"].includes(roomDecorationKind(item));
 }
 
 function roomItemFallback(item, fallback) {
@@ -704,7 +697,7 @@ function normalizeRoomLayout(value) {
 
   // Сохраняем уже настроенную первую комнату при переходе со старого формата.
   Object.entries(value).forEach(function (entry) {
-    if (ROOM_CORE_ITEM_IDS.has(entry[0]) && entry[1] && typeof entry[1] === "object") {
+    if ((ROOM_CORE_ITEM_IDS.has(entry[0]) || entry[0] === "moss_rug") && entry[1] && typeof entry[1] === "object") {
       normalized.rooms.main.items[entry[0]] = { ...entry[1] };
     }
   });
@@ -757,7 +750,7 @@ function roomPosition(itemId, roomId) {
     ? (stored.surface === "wall" ? "wall" : "floor")
     : definition.surface;
   const bounds = ROOM_LAYOUT_BOUNDS[surface];
-  const defaultColor = itemId === "moss_rug" ? "#70aa78" : "#bd8b5e";
+  const defaultColor = kind === "moss-rug" ? "#70aa78" : "#bd8b5e";
   const color = /^#[0-9a-f]{6}$/i.test(stored.color || "") ? stored.color : defaultColor;
   return {
     x: Math.round(clampRoomValue(stored.x, bounds.xMin, bounds.xMax, definition.fallback.x) * 10) / 10,
@@ -771,15 +764,24 @@ function roomPosition(itemId, roomId) {
 
 function roomHeroItemExists(itemId) {
   if (!itemId) return true;
-  if (state.activeRoomId !== "main" && ROOM_CORE_ITEM_IDS.has(itemId) && itemId !== "moss_rug") return false;
+  if (itemId === "moss-rug") return Boolean(roomRugItemId(state.activeRoomId));
+  if (state.activeRoomId !== "main" && ROOM_CORE_ITEM_IDS.has(itemId)) return false;
   return Boolean(elements.roomStage && elements.roomStage.querySelector('[data-room-item="' + itemId + '"]'));
+}
+
+function roomRugItemId(roomId) {
+  return Object.keys(roomItems(roomId)).find(function (itemId) {
+    const definition = roomItemDefinition(itemId, roomId);
+    return definition && definition.inventoryItem && roomDecorationKind(definition.inventoryItem) === "moss-rug";
+  }) || "";
 }
 
 function roomHeroTarget(behaviorId) {
   const target = state.roomHero.target || { x: 49, y: 11 };
   const chair = roomPosition("chair");
   const windowPosition = roomPosition("window");
-  const rug = roomPosition("moss_rug");
+  const rugId = roomRugItemId(state.activeRoomId);
+  const rug = rugId ? roomPosition(rugId) : { x: 47, y: 18 };
   const bed = roomPosition("bed");
   const clamp = function (value, min, max) { return Math.max(min, Math.min(max, value)); };
 
@@ -897,12 +899,10 @@ function renderRoomItemEditor() {
   elements.roomItemEditor.hidden = !visible;
   elements.roomItemRemove.hidden = !visible || definition.core;
   const isFurniture = visible && !definition.core;
-  const isRug = visible && itemId === "moss_rug";
-  const isColorable = isFurniture || isRug;
+  const isColorable = isFurniture;
   const isTelevision = isFurniture && roomDecorationKind(definition.inventoryItem) === "television";
   elements.roomItemColorLabel.hidden = !isColorable;
   elements.roomItemSurfaceLabel.hidden = !isTelevision;
-  elements.roomItemRoomLabel.hidden = !isRug;
   if (!visible) return;
   const position = roomPosition(itemId);
   elements.roomItemEditorTitle.textContent = definition.label;
@@ -913,7 +913,6 @@ function renderRoomItemEditor() {
   elements.roomItemRotationNumber.value = String(position.rotation);
   if (isColorable) elements.roomItemColor.value = position.color;
   if (isTelevision) elements.roomItemSurface.value = position.surface;
-  if (isRug) elements.roomItemRoom.value = state.activeRoomId;
   elements.roomItemEditor.querySelectorAll("[data-room-color]").forEach(function (swatch) {
     swatch.classList.toggle("is-selected", isColorable && swatch.dataset.roomColor.toLowerCase() === position.color.toLowerCase());
     swatch.setAttribute("aria-pressed", String(isColorable && swatch.dataset.roomColor.toLowerCase() === position.color.toLowerCase()));
@@ -930,7 +929,7 @@ function applyRoomLayout() {
     item.style.setProperty("--room-scale", String(position.scale));
     item.style.setProperty("--room-rotation", position.rotation + "deg");
     item.style.setProperty("--room-item-color", position.color);
-    const shouldTint = !ROOM_CORE_ITEM_IDS.has(itemId) || (itemId === "moss_rug" && position.color.toLowerCase() !== "#70aa78");
+    const shouldTint = !ROOM_CORE_ITEM_IDS.has(itemId);
     item.style.setProperty("--room-item-filter", shouldTint
       ? "grayscale(.45) sepia(.75) saturate(1.7) hue-rotate(" + (roomColorHue(position.color) - 30) + "deg)"
       : "none");
@@ -1057,19 +1056,13 @@ async function saveRoomLayout() {
   elements.roomEditButton.disabled = true;
   setMessage(elements.roomLayoutMessage, "Сохраняю расстановку…", true);
   const payload = { version: 2, rooms: {} };
-  const rugHasRoom = ROOMS.some(function (room) { return Boolean(roomItems(room.id).moss_rug); });
   ROOMS.forEach(function (room) {
     const itemIds = new Set(Object.keys(roomItems(room.id)));
-    if (room.id === "main") Object.keys(ROOM_DEFAULT_LAYOUT).forEach(function (itemId) {
-      if (itemId !== "moss_rug") itemIds.add(itemId);
-    });
-    if (room.id === "main" && !rugHasRoom && state.roomInventoryItems.some(function (item) { return roomDecorationKind(item) === "moss-rug"; })) {
-      itemIds.add("moss_rug");
-    }
+    if (room.id === "main") Object.keys(ROOM_DEFAULT_LAYOUT).forEach(function (itemId) { itemIds.add(itemId); });
     const items = {};
     itemIds.forEach(function (itemId) {
       const definition = roomItemDefinition(itemId, room.id);
-      if (!definition || (room.id !== "main" && definition.core && itemId !== "moss_rug")) return;
+      if (!definition || (room.id !== "main" && definition.core)) return;
       const position = roomPosition(itemId, room.id);
       items[itemId] = { x: position.x, y: position.y, scale: position.scale, rotation: position.rotation, surface: position.surface, color: position.color };
     });
@@ -1214,7 +1207,14 @@ function placeInventoryItem(itemId) {
     const index = Object.keys(items).filter(function (key) { return !ROOM_CORE_ITEM_IDS.has(key); }).length;
     const definition = roomItemDefinition(itemId, state.activeRoomId);
     const surface = definition.surface || "floor";
-    items[itemId] = { x: 30 + (index * 17) % 45, y: surface === "wall" ? 62 : 18, scale: 1, rotation: 0, surface: surface, color: "#bd8b5e" };
+    items[itemId] = {
+      x: 30 + (index * 17) % 45,
+      y: surface === "wall" ? 62 : 18,
+      scale: 1,
+      rotation: 0,
+      surface: surface,
+      color: roomDecorationKind(item) === "moss-rug" ? "#70aa78" : "#bd8b5e"
+    };
     updateRoomItems(state.activeRoomId, items);
     state.roomSelectedId = itemId;
   }
@@ -1250,14 +1250,8 @@ function renderRoomNavigation() {
 
 function renderRoom() {
   const pinned = state.activeRoomId === "main"
-    ? state.roomInventoryItems.filter(function (item) {
-      const kind = roomDecorationKind(item);
-      return kind !== "moss-rug" && isPinnedRoomDecoration(item);
-    })
+    ? state.roomInventoryItems.filter(isPinnedRoomDecoration)
     : [];
-  const rug = state.roomInventoryItems.find(function (item) { return roomDecorationKind(item) === "moss-rug"; });
-  const rugRoom = rug ? (findRoomForInventoryItem("moss_rug") || ROOMS.find(function (room) { return room.id === "main"; })) : null;
-  const showRug = Boolean(rug && rugRoom && rugRoom.id === state.activeRoomId);
   const placed = Object.keys(roomItems(state.activeRoomId))
     .filter(function (itemId) { return !ROOM_CORE_ITEM_IDS.has(itemId); })
     .map(function (itemId) {
@@ -1265,7 +1259,7 @@ function renderRoom() {
       return item ? { item: item, itemId: itemId, kind: roomDecorationKind(item) } : null;
     })
     .filter(Boolean);
-  const activeCount = pinned.length + placed.length + (showRug ? 1 : 0);
+  const activeCount = pinned.length + placed.length;
   elements.roomOwnedCount.textContent = activeCount + " " + (activeCount === 1 ? "предмет" : activeCount < 5 ? "предмета" : "предметов");
   const pinnedMarkup = pinned.map(function (item, index) {
     const kind = roomDecorationKind(item);
@@ -1273,40 +1267,14 @@ function renderRoom() {
     const visual = roomDecorationVisual(item, kind, "✦");
     return '<div class="room-decoration room-decoration--' + kind + '" data-room-item="' + configuration.itemId + '" data-room-surface="' + configuration.surface + '" aria-label="' + escapeHtml(item.title) + '" title="' + escapeHtml(item.title) + '">' + visual + '</div>';
   }).join("");
-  const rugMarkup = showRug
-    ? '<div class="room-decoration room-decoration--moss-rug" data-room-item="moss_rug" data-room-surface="floor" aria-label="' + escapeHtml(rug.title) + '" title="' + escapeHtml(rug.title) + '">' + roomDecorationVisual(rug, "moss-rug", "✿") + '</div>'
-    : "";
   const placedMarkup = placed.map(function (entry, index) {
     const position = roomPosition(entry.itemId);
     const visual = roomDecorationVisual(entry.item, entry.kind, roomItemFallback(entry.item, ["⌂", "✿", "☀", "☕", "✦"][index % 5]));
     return '<div class="room-decoration room-decoration--generic room-decoration--' + entry.kind + '" data-room-item="' + entry.itemId + '" data-room-surface="' + position.surface + '" aria-label="' + escapeHtml(entry.item.title) + '" title="' + escapeHtml(entry.item.title) + '">' + visual + '</div>';
   }).join("");
-  elements.roomDecorations.innerHTML = rugMarkup + pinnedMarkup + placedMarkup;
+  elements.roomDecorations.innerHTML = pinnedMarkup + placedMarkup;
   renderRoomNavigation();
   applyRoomLayout();
-}
-
-function moveSelectedRugToRoom(roomId) {
-  if (!state.roomEditing || state.roomSelectedId !== "moss_rug" || !ROOM_IDS.has(roomId) || roomId === state.activeRoomId) return;
-  const sourceRoomId = state.activeRoomId;
-  const position = roomPosition("moss_rug", sourceRoomId);
-  const sourceItems = { ...roomItems(sourceRoomId) };
-  delete sourceItems.moss_rug;
-  updateRoomItems(sourceRoomId, sourceItems);
-  const targetItems = { ...roomItems(roomId) };
-  targetItems.moss_rug = {
-    x: position.x,
-    y: position.y,
-    scale: position.scale,
-    rotation: position.rotation,
-    surface: "floor",
-    color: position.color
-  };
-  updateRoomItems(roomId, targetItems);
-  state.activeRoomId = roomId;
-  state.roomSelectedId = "moss_rug";
-  renderRoom();
-  setMessage(elements.roomLayoutMessage, "Коврик перенесён. Нажмите «Готово», чтобы сохранить.", true);
 }
 
 function changeRoom(direction) {
@@ -1407,7 +1375,33 @@ async function loadRoomInventory() {
     return;
   }
   state.roomInventoryItems = result.data || [];
+  migrateLegacyRoomRug();
   renderRoom();
+}
+
+function migrateLegacyRoomRug() {
+  const legacyRooms = ROOMS.filter(function (room) { return Boolean(roomItems(room.id).moss_rug); });
+  if (!legacyRooms.length) return;
+
+  const ownedRug = state.roomInventoryItems.find(function (item) { return roomDecorationKind(item) === "moss-rug"; });
+  const purchaseItemId = ownedRug ? roomInventoryItemId(ownedRug) : "";
+  const alreadyPlaced = purchaseItemId && Boolean(findRoomForInventoryItem(purchaseItemId));
+  let converted = false;
+
+  legacyRooms.forEach(function (room) {
+    const items = { ...roomItems(room.id) };
+    const oldPosition = items.moss_rug;
+    delete items.moss_rug;
+    if (purchaseItemId && !alreadyPlaced && !converted) {
+      items[purchaseItemId] = {
+        ...oldPosition,
+        surface: "floor",
+        color: /^#[0-9a-f]{6}$/i.test(oldPosition.color || "") ? oldPosition.color : "#70aa78"
+      };
+      converted = true;
+    }
+    updateRoomItems(room.id, items);
+  });
 }
 
 async function buyShopItem(itemId) {
@@ -1418,7 +1412,7 @@ async function buyShopItem(itemId) {
   const action = item.requires_teacher_approval
     ? "Заявка будет отправлена преподавателю."
     : isRoomItem
-      ? "Предмет сразу появится в твоей комнате."
+      ? "Предмет появится в инвентаре комнаты, его можно будет разместить самостоятельно."
       : "Предмет будет закреплён за твоим героем.";
   if (!window.confirm("Потратить " + price + " листьев на награду «" + item.title + "»? " + action)) return;
 
@@ -1842,9 +1836,6 @@ function wireEvents() {
       rotation: current.rotation, surface: surface, color: current.color
     });
     renderRoom();
-  });
-  elements.roomItemRoom.addEventListener("change", function () {
-    moveSelectedRugToRoom(elements.roomItemRoom.value);
   });
   elements.roomItemEditor.addEventListener("click", function (event) {
     if (event.target.closest("#roomItemRemove")) {
