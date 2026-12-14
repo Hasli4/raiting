@@ -53,11 +53,11 @@ const SHOP_ITEM_FALLBACKS = {
   "коврик из мха": "🌿",
   "лампа-светлячок": "💡",
   "полка достижений": "🏆",
-  "походный столик": "🪵",
-  "набор табуретов": "🪑",
+  "кухонная тумба": "🗄️",
+  "табуретка": "🪑",
   "мини-холодильник": "🧊",
   "деревянный обеденный стол": "🍽️",
-  "мягкие стулья": "🛋️",
+  "кресло": "🪑",
   "ретро-холодильник": "🧃",
   "поп-ит": "🫧",
   "сквиш": "🧸",
@@ -149,6 +149,7 @@ const elements = {
   roomInventory: document.querySelector("#roomInventory"),
   roomItemEditor: document.querySelector("#roomItemEditor"),
   roomItemEditorTitle: document.querySelector("#roomItemEditorTitle"),
+  roomItemRemove: document.querySelector("#roomItemRemove"),
   roomItemScale: document.querySelector("#roomItemScale"),
   roomItemScaleValue: document.querySelector("#roomItemScaleValue"),
   roomItemRotation: document.querySelector("#roomItemRotation"),
@@ -624,11 +625,11 @@ function roomDecorationKind(item) {
   if (title === "коврик из мха") return "moss-rug";
   if (title === "лампа-светлячок" || title === "лампа светлячок") return "firefly-lamp";
   if (title === "полка достижений") return "achievement-shelf";
-  if (title === "походный столик") return "camp-table";
-  if (title === "набор табуретов") return "stools";
+  if (title === "кухонная тумба" || title === "походный столик") return "kitchen-cabinet";
+  if (title === "табуретка" || title === "набор табуретов") return "stool";
   if (title === "мини-холодильник") return "mini-fridge";
   if (title === "деревянный обеденный стол") return "dining-table";
-  if (title === "мягкие стулья") return "soft-chairs";
+  if (title === "кресло" || title === "мягкие стулья") return "armchair";
   if (title === "ретро-холодильник") return "retro-fridge";
   if (title === "поп-ит") return "pop-it";
   if (title === "сквиш") return "squish";
@@ -858,6 +859,7 @@ function renderRoomItemEditor() {
   const definition = roomItemDefinition(itemId, state.activeRoomId);
   const visible = state.roomEditing && Boolean(definition);
   elements.roomItemEditor.hidden = !visible;
+  elements.roomItemRemove.hidden = !visible || definition.core;
   if (!visible) return;
   const position = roomPosition(itemId);
   elements.roomItemEditorTitle.textContent = definition.label;
@@ -1051,11 +1053,11 @@ function roomDecorationVisual(item, kind, fallback) {
   if (imageUrl && !isPinnedRoomDecoration(item)) {
     return '<img src="' + escapeHtml(imageUrl) + '" alt="" />';
   }
-  if (kind === "camp-table") {
-    return '<span class="room-art room-art--camp-table" aria-hidden="true"><i></i><b></b></span>';
+  if (kind === "kitchen-cabinet") {
+    return '<span class="room-art room-art--kitchen-cabinet" aria-hidden="true"><i></i><b></b></span>';
   }
-  if (kind === "stools") {
-    return '<span class="room-art room-art--stools" aria-hidden="true"><i></i><b></b></span>';
+  if (kind === "stool") {
+    return '<span class="room-art room-art--stool" aria-hidden="true"><i></i><b></b></span>';
   }
   if (kind === "mini-fridge" || kind === "retro-fridge") {
     return '<span class="room-art room-art--' + kind + '" aria-hidden="true"><i></i><b></b></span>';
@@ -1063,8 +1065,8 @@ function roomDecorationVisual(item, kind, fallback) {
   if (kind === "dining-table") {
     return '<span class="room-art room-art--dining-table" aria-hidden="true"><i></i><b></b></span>';
   }
-  if (kind === "soft-chairs") {
-    return '<span class="room-art room-art--soft-chairs" aria-hidden="true"><i></i><b></b></span>';
+  if (kind === "armchair") {
+    return '<span class="room-art room-art--armchair" aria-hidden="true"><i></i><b></b></span>';
   }
   if (kind === "pop-it") {
     return '<span class="room-art room-art--pop-it" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
@@ -1135,6 +1137,17 @@ function placeInventoryItem(itemId) {
     state.roomSelectedId = itemId;
   }
   renderRoom();
+}
+
+function removeSelectedRoomItem() {
+  const itemId = state.roomSelectedId;
+  if (!state.roomEditing || !itemId || ROOM_CORE_ITEM_IDS.has(itemId)) return;
+  const items = { ...roomItems(state.activeRoomId) };
+  delete items[itemId];
+  updateRoomItems(state.activeRoomId, items);
+  state.roomSelectedId = "";
+  renderRoom();
+  setMessage(elements.roomLayoutMessage, "Предмет возвращён в инвентарь. Нажмите «Готово», чтобы сохранить.", true);
 }
 
 function renderRoomNavigation() {
@@ -1683,6 +1696,10 @@ function wireEvents() {
     }
   });
   elements.roomItemEditor.addEventListener("click", function (event) {
+    if (event.target.closest("#roomItemRemove")) {
+      removeSelectedRoomItem();
+      return;
+    }
     const button = event.target.closest("[data-room-scale], [data-room-rotate]");
     if (!button || !state.roomSelectedId) return;
     const current = roomPosition(state.roomSelectedId);
