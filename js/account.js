@@ -150,10 +150,13 @@ const elements = {
   roomItemEditor: document.querySelector("#roomItemEditor"),
   roomItemEditorTitle: document.querySelector("#roomItemEditorTitle"),
   roomItemRemove: document.querySelector("#roomItemRemove"),
+  roomItemColor: document.querySelector("#roomItemColor"),
+  roomItemColorLabel: document.querySelector("#roomItemColorLabel"),
   roomItemScale: document.querySelector("#roomItemScale"),
   roomItemScaleValue: document.querySelector("#roomItemScaleValue"),
   roomItemRotation: document.querySelector("#roomItemRotation"),
   roomItemRotationValue: document.querySelector("#roomItemRotationValue"),
+  roomItemRotationNumber: document.querySelector("#roomItemRotationNumber"),
   roomLayoutMessage: document.querySelector("#roomLayoutMessage"),
   characterLevel: document.querySelector("#characterLevel"),
   avatarChoices: document.querySelector("#avatarChoices"),
@@ -729,6 +732,7 @@ function roomPosition(itemId, roomId) {
     y: Math.round(clampRoomValue(stored.y, bounds.yMin, bounds.yMax, definition.fallback.y) * 10) / 10,
     scale: Math.round(clampRoomValue(stored.scale, 0.55, 1.55, 1) * 100) / 100,
     rotation: Math.round(clampRoomValue(stored.rotation, -180, 180, 0)),
+    color: /^#[0-9a-f]{6}$/i.test(stored.color || "") ? stored.color : "#bd8b5e",
     surface: surface
   };
 }
@@ -860,6 +864,8 @@ function renderRoomItemEditor() {
   const visible = state.roomEditing && Boolean(definition);
   elements.roomItemEditor.hidden = !visible;
   elements.roomItemRemove.hidden = !visible || definition.core;
+  const isCabinet = visible && roomDecorationKind(definition.inventoryItem) === "kitchen-cabinet";
+  elements.roomItemColorLabel.hidden = !isCabinet;
   if (!visible) return;
   const position = roomPosition(itemId);
   elements.roomItemEditorTitle.textContent = definition.label;
@@ -867,6 +873,8 @@ function renderRoomItemEditor() {
   elements.roomItemScaleValue.textContent = Math.round(position.scale * 100) + "%";
   elements.roomItemRotation.value = String(position.rotation);
   elements.roomItemRotationValue.textContent = position.rotation + "°";
+  elements.roomItemRotationNumber.value = String(position.rotation);
+  if (isCabinet) elements.roomItemColor.value = position.color;
 }
 
 function applyRoomLayout() {
@@ -878,6 +886,7 @@ function applyRoomLayout() {
     item.style.setProperty("--room-y", position.y + "%");
     item.style.setProperty("--room-scale", String(position.scale));
     item.style.setProperty("--room-rotation", position.rotation + "deg");
+    item.style.setProperty("--cabinet-color", position.color);
     item.tabIndex = state.roomEditing ? 0 : -1;
     item.setAttribute("aria-grabbed", "false");
     item.classList.toggle("is-selected", state.roomEditing && itemId === state.roomSelectedId);
@@ -903,7 +912,8 @@ function updateRoomItem(itemId, patch) {
     y: Math.round(clampRoomValue(patch.y, bounds.yMin, bounds.yMax, current.y) * 10) / 10,
     scale: Math.round(clampRoomValue(patch.scale, 0.55, 1.55, current.scale) * 100) / 100,
     rotation: Math.round(clampRoomValue(patch.rotation, -180, 180, current.rotation)),
-    surface: surface
+    surface: surface,
+    color: /^#[0-9a-f]{6}$/i.test(patch.color || current.color || "") ? (patch.color || current.color) : "#bd8b5e"
   };
   updateRoomItems(state.activeRoomId, items);
 }
@@ -1005,7 +1015,7 @@ async function saveRoomLayout() {
       const definition = roomItemDefinition(itemId, room.id);
       if (!definition || (room.id !== "main" && definition.core)) return;
       const position = roomPosition(itemId, room.id);
-      items[itemId] = { x: position.x, y: position.y, scale: position.scale, rotation: position.rotation, surface: position.surface };
+      items[itemId] = { x: position.x, y: position.y, scale: position.scale, rotation: position.rotation, surface: position.surface, color: position.color };
     });
     payload.rooms[room.id] = { items: items };
   });
@@ -1091,8 +1101,10 @@ function findRoomForInventoryItem(itemId) {
 }
 
 function renderRoomInventory() {
-  const inventory = state.roomInventoryItems.filter(function (item) { return !isPinnedRoomDecoration(item); });
-  elements.roomInventory.hidden = false;
+  const inventory = state.roomInventoryItems.filter(function (item) {
+    return !isPinnedRoomDecoration(item) && !findRoomForInventoryItem(roomInventoryItemId(item));
+  });
+  elements.roomInventory.hidden = !state.roomEditing;
   if (!inventory.length) {
     elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь комнаты</span><small>Пока пусто — предметы из лавки появятся здесь.</small></div>';
     return;
@@ -1692,8 +1704,26 @@ function wireEvents() {
   });
   elements.roomItemRotation.addEventListener("input", function () {
     if (state.roomEditing && state.roomSelectedId) {
-      updateRoomRotation(state.roomSelectedId, Number(elements.roomItemRotation.value));
+      const degrees = Number(elements.roomItemRotation.value);
+      elements.roomItemRotationNumber.value = String(degrees);
+      updateRoomRotation(state.roomSelectedId, degrees);
     }
+  });
+  elements.roomItemRotationNumber.addEventListener("change", function () {
+    if (!state.roomEditing || !state.roomSelectedId) return;
+    const degrees = Math.round(clampRoomValue(elements.roomItemRotationNumber.value, -180, 180, 0));
+    elements.roomItemRotation.value = String(degrees);
+    elements.roomItemRotationNumber.value = String(degrees);
+    updateRoomRotation(state.roomSelectedId, degrees);
+  });
+  elements.roomItemColor.addEventListener("input", function () {
+    if (!state.roomEditing || !state.roomSelectedId) return;
+    const current = roomPosition(state.roomSelectedId);
+    updateRoomItem(state.roomSelectedId, {
+      x: current.x, y: current.y, scale: current.scale, rotation: current.rotation,
+      surface: current.surface, color: elements.roomItemColor.value
+    });
+    applyRoomLayout();
   });
   elements.roomItemEditor.addEventListener("click", function (event) {
     if (event.target.closest("#roomItemRemove")) {
@@ -1708,7 +1738,7 @@ function wireEvents() {
       updateRoomScale(state.roomSelectedId, current.scale + delta);
       return;
     }
-    const delta = button.dataset.roomRotate === "increase" ? 15 : -15;
+    const delta = button.dataset.roomRotate === "increase" ? 1 : -1;
     updateRoomRotation(state.roomSelectedId, current.rotation + delta);
   });
   elements.shopList.addEventListener("click", function (event) {
