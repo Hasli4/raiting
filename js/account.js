@@ -1244,8 +1244,8 @@ function renderRoomNavigation() {
   elements.roomStarterItems.hidden = room.id !== "main";
   elements.roomPrevious.setAttribute("aria-label", "Перейти в комнату «" + previous.title + "»");
   elements.roomNext.setAttribute("aria-label", "Перейти в комнату «" + next.title + "»");
-  elements.roomPrevious.disabled = state.roomEditing || state.roomTransitioning;
-  elements.roomNext.disabled = state.roomEditing || state.roomTransitioning;
+  elements.roomPrevious.disabled = state.roomTransitioning;
+  elements.roomNext.disabled = state.roomTransitioning;
 }
 
 function renderRoom() {
@@ -1278,17 +1278,26 @@ function renderRoom() {
 }
 
 function changeRoom(direction) {
-  if (state.roomEditing || state.roomTransitioning) return;
+  if (state.roomTransitioning) return;
   const currentIndex = ROOMS.findIndex(function (room) { return room.id === state.activeRoomId; });
   const nextIndex = (currentIndex + direction + ROOMS.length) % ROOMS.length;
+  const editing = state.roomEditing;
   state.roomTransitioning = true;
-  stopRoomHeroBehavior();
-  state.roomHero.behavior = "walking";
-  state.roomHero.target = { x: direction > 0 ? 116 : -16, y: 11 };
-  applyRoomHeroBehavior("walking");
+  if (!editing) {
+    stopRoomHeroBehavior();
+    state.roomHero.behavior = "walking";
+    state.roomHero.target = { x: direction > 0 ? 116 : -16, y: 11 };
+    applyRoomHeroBehavior("walking");
+  }
   renderRoomNavigation();
   window.setTimeout(function () {
     state.activeRoomId = ROOMS[nextIndex].id;
+    state.roomSelectedId = "";
+    if (editing) {
+      state.roomTransitioning = false;
+      renderRoom();
+      return;
+    }
     state.roomHero.behavior = "walking";
     state.roomHero.target = { x: direction > 0 ? -16 : 116, y: 11 };
     renderRoom();
@@ -1302,7 +1311,7 @@ function changeRoom(direction) {
       renderRoomNavigation();
       startRoomHeroBehavior();
     }, 1100);
-  }, 760);
+  }, editing ? 220 : 760);
 }
 
 function renderShopClassic(items, walletBalance) {
@@ -1831,11 +1840,14 @@ function wireEvents() {
     if (!state.roomEditing || !state.roomSelectedId) return;
     const current = roomPosition(state.roomSelectedId);
     const surface = elements.roomItemSurface.value === "wall" ? "wall" : "floor";
+    const y = surface === "wall" ? 62 : 18;
     updateRoomItem(state.roomSelectedId, {
-      x: current.x, y: surface === "wall" ? 62 : 18, scale: current.scale,
+      x: current.x, y: y, scale: current.scale,
       rotation: current.rotation, surface: surface, color: current.color
     });
-    renderRoom();
+    const television = elements.roomStage.querySelector('[data-room-item="' + state.roomSelectedId + '"]');
+    if (television) television.dataset.roomSurface = surface;
+    applyRoomLayout();
   });
   elements.roomItemEditor.addEventListener("click", function (event) {
     if (event.target.closest("#roomItemRemove")) {

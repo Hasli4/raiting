@@ -132,7 +132,7 @@
 .room-stage__room-title { position: absolute; top: 13px; left: 50%; z-index: 11; display: grid; justify-items: center; gap: 2px; min-width: 122px; padding: 7px 12px; border: 1px solid rgba(48, 94, 68, .15); border-radius: 13px; color: #315b42; background: rgba(255,253,240,.78); box-shadow: 0 3px 10px rgba(42, 71, 44, .08); transform: translateX(-50%); pointer-events: none; }
 .room-stage__room-title strong { font-size: 10px; }
 .room-stage__room-title span { color: #6a8370; font-size: 9px; font-weight: 900; }
-.room-stage.is-editing .room-navigation { opacity: 0; pointer-events: none; }
+.room-stage.is-editing .room-navigation { opacity: 1; pointer-events: auto; }
 .room-stage__wall { position: absolute; inset: 0 0 29%; z-index: -4; background: radial-gradient(circle at 76% 20%, rgba(255,255,226,.86), transparent 18%), repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 1px, transparent 1px 47px), linear-gradient(145deg, #cadfb7, #f5eed2 58%, #c6dfcc); }
 .room-stage__wall::after { position: absolute; right: 0; bottom: 0; left: 0; height: 9px; background: #8dab75; content: ""; }
 .room-stage__floor { position: absolute; right: 0; bottom: 0; left: 0; z-index: -3; height: 29%; border-top: 6px solid #96bc81; background: radial-gradient(ellipse at 50% 0%, rgba(255,255,226,.43), transparent 58%), repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 1px, transparent 1px 54px), linear-gradient(#c9e2b5, #9fc984); box-shadow: inset 0 17px 28px rgba(55, 107, 61, .13); }
@@ -312,7 +312,7 @@
 .room-decoration[data-room-item^="purchase-"] .room-art:not(.room-art--kitchen-cabinet):not(.room-art--mini-fridge):not(.room-art--retro-fridge), .room-decoration[data-room-item^="purchase-"] > img { filter: var(--room-item-filter, none); }
 .room-decoration--kitchen-cabinet, .room-decoration--stool { width: 90px; height: 100px; }
 .room-decoration--armchair { width: 104px; height: 116px; }
-.room-decoration--television { width: 120px; height: 102px; }
+.room-decoration--television { width: 120px; height: 102px; transition:left .45s cubic-bezier(.2,.7,.25,1), bottom .45s cubic-bezier(.2,.7,.25,1), transform .45s cubic-bezier(.2,.7,.25,1); }
 .room-decoration--floor-shelf { width: 100px; height: 122px; }
 .room-decoration--wall-shelf { width: 114px; height: 88px; }
 .room-art--kitchen-cabinet, .room-art--stool, .room-art--armchair, .room-art--dining-table { inset: 0; background: transparent; }
@@ -327,10 +327,13 @@
 .room-art--armchair i::after { content:""; position:absolute; left:8px; right:8px; bottom:-16px; height:14px; border-radius:5px; background:#416459; }
 .room-art--armchair b { position:absolute; left:31px; bottom:3px; width:6px; height:18px; background:#694c39; box-shadow:36px 0 #694c39; }
 .room-art--television { inset:0; background:transparent; }
-.room-art--television i { position:absolute; left:8px; right:8px; top:5px; height:68px; border:5px solid #49545a; border-radius:8px; background:linear-gradient(145deg,#9ed4d3,#385b68 60%,#263d4a); box-shadow:inset 0 0 0 2px #c8d8ca, 0 7px 0 #303c42, 0 12px 9px #40382d44; }
+.room-art--television::before { content:""; position:absolute; z-index:0; left:53px; bottom:20px; width:14px; height:19px; border-radius:2px; background:linear-gradient(90deg,#38464a,#65767a 48%,#303b3f); box-shadow:0 0 0 3px #89979655; opacity:0; transition:opacity .2s ease; }
+.room-art--television i { position:absolute; z-index:1; left:8px; right:8px; top:5px; height:68px; border:5px solid #49545a; border-radius:8px; background:linear-gradient(145deg,#9ed4d3,#385b68 60%,#263d4a); box-shadow:inset 0 0 0 2px #c8d8ca, 0 7px 0 #303c42, 0 12px 9px #40382d44; }
 .room-art--television i::after { content:""; position:absolute; right:8px; bottom:6px; left:8px; height:2px; background:#b8d7ce88; box-shadow:0 -10px #b8d7ce44; }
-.room-art--television b { position:absolute; left:49px; bottom:4px; width:14px; height:22px; background:#4d5657; }
+.room-art--television b { position:absolute; left:49px; bottom:4px; width:14px; height:22px; background:#4d5657; transition:opacity .2s ease, transform .2s ease; }
 .room-art--television b::after { content:""; position:absolute; left:-18px; bottom:0; width:50px; height:5px; border-radius:5px; background:#3d4849; }
+.room-decoration--television[data-room-surface="wall"] .room-art--television::before { opacity:1; }
+.room-decoration--television[data-room-surface="wall"] .room-art--television b { opacity:0; transform:translateY(-5px); }
 .room-art--floor-shelf, .room-art--wall-shelf { inset:0; background:transparent; }
 .room-art--floor-shelf i, .room-art--wall-shelf i { position:absolute; left:12px; width:76px; height:7px; border-radius:3px; background:linear-gradient(#d5ad76,#895a3e); box-shadow:0 3px 4px #46372233; }
 .room-art--floor-shelf i:nth-child(1) { bottom:20px; } .room-art--floor-shelf i:nth-child(2) { bottom:56px; } .room-art--floor-shelf i:nth-child(3) { bottom:92px; }
