@@ -110,6 +110,17 @@
 .shop-editor__checks { display: flex; flex-wrap: wrap; gap: 15px; margin: 16px 0; }
 .shop-image-preview { display: flex; align-items: center; gap: 11px; min-height: 58px; grid-column: 1 / -1; padding: 8px 11px; border: 1px dashed #b8cdb4; border-radius: 12px; color: var(--muted); background: #f7fbf2; font-size: 11px; font-weight: 900; }
 .shop-image-preview img { width: 46px; height: 46px; object-fit: contain; border-radius: 10px; background: #edf6e7; }
+.shop-image-preview[hidden] { display: none; }
+.shop-icon-editor { display: grid; gap: 9px; }
+.shop-icon-editor__title { display: grid; gap: 4px; color: var(--ink); font-size: 12px; font-weight: 900; }
+.shop-icon-editor__title small { color: var(--muted); font-size: 10px; font-weight: 800; }
+.shop-icon-picker { display: flex; flex-wrap: wrap; gap: 7px; }
+.shop-icon-picker button { width: 47px; min-height: 47px; display: grid; place-items: center; align-content: center; gap: 1px; border: 1px solid #d5e2ce; border-radius: 11px; padding: 3px; color: var(--ink); background: #fffefa; cursor: pointer; }
+.shop-icon-picker button > span { font-size: 21px; line-height: 1.1; }
+.shop-icon-picker button > small { color: var(--muted); font-size: 8px; font-weight: 800; }
+.shop-icon-picker button:hover, .shop-icon-picker button:focus-visible { border-color: #76a878; outline: none; box-shadow: 0 0 0 3px rgba(115,174,120,.16); }
+.shop-icon-picker button.is-selected { border-color: #315b42; background: #eaf4e4; box-shadow: inset 0 0 0 1px #315b42; }
+.shop-admin-item__visual .shop-admin-item__preset-icon { font-size: 25px; line-height: 1; }
 
 .purchase-list, .shop-admin-list { overflow: hidden; border: 1px solid var(--line); border-radius: 17px; background: #fffefa; }
 .purchase-item, .shop-admin-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 15px 16px; border-top: 1px solid var(--line); }

@@ -95,10 +95,18 @@ const elements = {
   shopPrice: document.querySelector("#shopPrice"),
   shopAttachmentSlot: document.querySelector("#shopAttachmentSlot"),
   shopLimit: document.querySelector("#shopLimit"),
+  shopIcon: document.querySelector("#shopIcon"),
+  shopIconOptions: document.querySelector("#shopIconOptions"),
   shopImageUrl: document.querySelector("#shopImageUrl"),
+  shopAccessoryImageField: document.querySelector("#shopAccessoryImageField"),
   shopImageHelp: document.querySelector("#shopImageHelp"),
   shopImagePreview: document.querySelector("#shopImagePreview"),
   shopImagePreviewImage: document.querySelector("#shopImagePreviewImage"),
+  shopRoomImageUrl: document.querySelector("#shopRoomImageUrl"),
+  shopRoomImageField: document.querySelector("#shopRoomImageField"),
+  shopRoomImageHelp: document.querySelector("#shopRoomImageHelp"),
+  shopRoomImagePreview: document.querySelector("#shopRoomImagePreview"),
+  shopRoomImagePreviewImage: document.querySelector("#shopRoomImagePreviewImage"),
   shopDescription: document.querySelector("#shopDescription"),
   shopRequiresTeacher: document.querySelector("#shopRequiresTeacher"),
   shopIsActive: document.querySelector("#shopIsActive"),
@@ -442,12 +450,15 @@ function resetShopEditor() {
   elements.shopPrice.value = "20";
   elements.shopLimit.value = "1";
   elements.shopAttachmentSlot.value = "head";
+  elements.shopIcon.value = "";
+  elements.shopRoomImageUrl.value = "";
   elements.shopRequiresTeacher.checked = false;
   elements.shopIsActive.checked = true;
   elements.shopCategory.disabled = false;
   elements.shopRequiresTeacher.disabled = false;
   setMessage(elements.shopMessage, "");
   syncShopFormCategory();
+  renderShopIconPicker();
   updateShopImagePreview();
 }
 
@@ -455,10 +466,13 @@ function syncShopFormCategory() {
   const category = elements.shopCategory.value;
   const slot = elements.shopAttachmentSlot;
   const isAccessory = category === "pet_accessory";
+  const isRoomItem = ["home_decoration", "kitchen", "entertainment"].includes(category);
+  elements.shopAccessoryImageField.hidden = !isAccessory;
+  elements.shopRoomImageField.hidden = !isRoomItem;
   elements.shopImageUrl.required = isAccessory;
-  elements.shopImageHelp.textContent = isAccessory
-    ? "для аксессуара обязательна; лучше PNG или SVG с прозрачным фоном"
-    : "необязательно; подойдёт URL или путь к картинке сайта";
+  elements.shopRoomImageUrl.required = false;
+  elements.shopImageHelp.textContent = "PNG или SVG с прозрачным фоном: это изображение будет надето на героя.";
+  elements.shopRoomImageHelp.textContent = "Необязательно. Это изображение размещается в комнате; если оставить пустым, появится встроенный рисунок.";
   if (category === "teacher_bonus") {
     slot.value = "none";
     slot.disabled = true;
@@ -471,6 +485,7 @@ function syncShopFormCategory() {
     slot.disabled = false;
     if (!Object.prototype.hasOwnProperty.call(ATTACHMENT_SLOTS, slot.value) || ["home", "none"].includes(slot.value)) slot.value = "head";
   }
+  updateShopImagePreview();
 }
 
 function lockCustomAccessoryEditor(isCustomAccessory) {
@@ -484,18 +499,36 @@ function lockCustomAccessoryEditor(isCustomAccessory) {
   elements.shopImageHelp.textContent = "это особый товар: ученик загружает свою картинку, а вы только проверяете заявку";
 }
 
+function renderShopIconPicker() {
+  const selected = elements.shopIcon.value;
+  elements.shopIconOptions.querySelectorAll("[data-shop-icon]").forEach(function (button) {
+    const isSelected = button.dataset.shopIcon === selected;
+    button.classList.toggle("is-selected", isSelected);
+    button.setAttribute("aria-checked", String(isSelected));
+  });
+}
+
 function updateShopImagePreview() {
-  const source = elements.shopImageUrl.value.trim();
-  const safeSource = source && !/^javascript:/i.test(source) && !/^data:/i.test(source) ? source : "";
-  elements.shopImagePreview.hidden = !safeSource;
-  if (safeSource) elements.shopImagePreviewImage.src = safeSource;
+  const safeImageSource = function (value) {
+    const source = String(value || "").trim();
+    return source && !/^javascript:/i.test(source) && !/^data:/i.test(source) ? source : "";
+  };
+  const accessorySource = elements.shopAccessoryImageField.hidden ? "" : safeImageSource(elements.shopImageUrl.value);
+  const roomSource = elements.shopRoomImageField.hidden ? "" : safeImageSource(elements.shopRoomImageUrl.value);
+  elements.shopImagePreview.hidden = !accessorySource;
+  elements.shopRoomImagePreview.hidden = !roomSource;
+  if (accessorySource) elements.shopImagePreviewImage.src = accessorySource;
+  if (roomSource) elements.shopRoomImagePreviewImage.src = roomSource;
 }
 
 function renderShopItems() {
   const rows = state.shopItems.map(function (item) {
-    const image = item.image_url
-      ? '<img src="' + escapeHtml(item.image_url) + '" alt="" />'
-      : (item.category === "pet_accessory" ? "✿" : item.category === "kitchen" ? "🍳" : item.category === "entertainment" ? "★" : item.category === "home_decoration" ? "⌂" : "✦");
+    const fallbackIcon = item.category === "pet_accessory" ? "✿" : item.category === "kitchen" ? "🍳" : item.category === "entertainment" ? "★" : item.category === "home_decoration" ? "⌂" : "✦";
+    const image = item.shop_icon
+      ? '<span class="shop-admin-item__preset-icon" aria-hidden="true">' + escapeHtml(item.shop_icon) + '</span>'
+      : item.image_url
+        ? '<img src="' + escapeHtml(item.image_url) + '" alt="" />'
+        : fallbackIcon;
     const stateText = item.is_active ? "Виден ученикам" : "Скрыт";
     return '<article class="shop-admin-item" data-shop-item-id="' + item.id + '">' +
       '<span class="shop-admin-item__visual">' + image + '</span>' +
@@ -674,13 +707,19 @@ function editShopItem(item) {
   elements.shopCategory.value = item.category;
   elements.shopPrice.value = String(item.price);
   elements.shopLimit.value = item.per_student_limit === null ? "" : String(item.per_student_limit);
-  elements.shopImageUrl.value = item.image_url || "";
+  elements.shopIcon.value = item.shop_icon || "";
+  const isAccessory = item.category === "pet_accessory";
+  const isRoomItem = ["home_decoration", "kitchen", "entertainment"].includes(item.category);
+  elements.shopImageUrl.value = isAccessory ? item.image_url || "" : "";
+  const roomImage = Object.prototype.hasOwnProperty.call(item, "room_image_url") ? item.room_image_url : item.image_url;
+  elements.shopRoomImageUrl.value = isRoomItem ? roomImage || "" : "";
   elements.shopDescription.value = item.description || "";
   elements.shopRequiresTeacher.checked = Boolean(item.requires_teacher_approval);
   elements.shopIsActive.checked = Boolean(item.is_active);
   syncShopFormCategory();
   elements.shopAttachmentSlot.value = item.attachment_slot;
   lockCustomAccessoryEditor(Boolean(item.is_custom_accessory));
+  renderShopIconPicker();
   updateShopImagePreview();
   setMessage(elements.shopMessage, "");
   elements.shopItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -693,6 +732,7 @@ async function saveShopItem(event) {
   const limitText = elements.shopLimit.value.trim();
   const limit = limitText === "" ? null : Number(limitText);
   const isAccessory = elements.shopCategory.value === "pet_accessory";
+  const isRoomItem = ["home_decoration", "kitchen", "entertainment"].includes(elements.shopCategory.value);
   if (!Number.isInteger(price) || price < 1 || price > 10000) {
     setMessage(elements.shopMessage, "Цена: целое число от 1 до 10 000.");
     return;
@@ -711,7 +751,9 @@ async function saveShopItem(event) {
     p_description: elements.shopDescription.value.trim(),
     p_price: price,
     p_category: elements.shopCategory.value,
-    p_image_url: elements.shopImageUrl.value.trim(),
+    p_image_url: isAccessory ? elements.shopImageUrl.value.trim() : "",
+    p_shop_icon: elements.shopIcon.value,
+    p_room_image_url: isRoomItem ? elements.shopRoomImageUrl.value.trim() : "",
     p_attachment_slot: elements.shopAttachmentSlot.value,
     p_requires_teacher_approval: elements.shopRequiresTeacher.checked,
     p_per_student_limit: limit,
@@ -955,7 +997,14 @@ function wireEvents() {
     if (button && row) reviewPurchase(row.dataset.purchaseId, button.dataset.reviewPurchase);
   });
   elements.shopCategory.addEventListener("change", syncShopFormCategory);
+  elements.shopIconOptions.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-shop-icon]");
+    if (!button) return;
+    elements.shopIcon.value = button.dataset.shopIcon;
+    renderShopIconPicker();
+  });
   elements.shopImageUrl.addEventListener("input", updateShopImagePreview);
+  elements.shopRoomImageUrl.addEventListener("input", updateShopImagePreview);
   elements.shopItemForm.addEventListener("submit", saveShopItem);
   elements.resetShopItem.addEventListener("click", resetShopEditor);
   elements.refreshShop.addEventListener("click", loadShopItems);

@@ -311,6 +311,12 @@ function getAccessoryImageUrl(accessory) {
   return source;
 }
 
+function getRoomDecorationImageUrl(item) {
+  if (!item || typeof item !== "object") return "";
+  const source = Object.prototype.hasOwnProperty.call(item, "room_image_url") ? item.room_image_url : item.image_url;
+  return getAccessoryImageUrl({ image_url: source || "" });
+}
+
 function equippedAccessorySvg(student) {
   const accessories = student && student.equipped_accessories && typeof student.equipped_accessories === "object"
     ? student.equipped_accessories
@@ -603,10 +609,13 @@ function shopItemMarkup(item, category, walletBalance) {
     : limit
       ? "Доступно: " + Math.max(0, limit - purchased) + " из " + limit
       : (item.requires_teacher_approval ? "Можно запросить несколько раз" : "Можно купить несколько раз");
-  const imageUrl = getAccessoryImageUrl(item);
-  const visual = imageUrl
-    ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
-    : shopItemFallback(item, category.fallback);
+  const shopIcon = String(item.shop_icon || "").trim();
+  const imageUrl = shopIcon ? "" : getAccessoryImageUrl(item);
+  const visual = shopIcon
+    ? '<span class="shop-item__preset-icon" aria-hidden="true">' + escapeHtml(shopIcon) + '</span>'
+    : imageUrl
+      ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'
+      : shopItemFallback(item, category.fallback);
   const attachmentText = ATTACHMENT_SLOT_LABELS[item.attachment_slot]
     ? (item.is_custom_accessory ? " · место выбираешь сам" : " · " + ATTACHMENT_SLOT_LABELS[item.attachment_slot])
     : "";
@@ -1100,6 +1109,8 @@ function toggleRoomEditing() {
 }
 
 function roomDecorationVisual(item, kind, fallback) {
+  const imageUrl = getRoomDecorationImageUrl(item);
+  if (imageUrl) return '<img src="' + escapeHtml(imageUrl) + '" alt="" />';
   if (kind === "moss-rug") {
     return '<span class="room-moss-rug__moss" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
   }
@@ -1108,10 +1119,6 @@ function roomDecorationVisual(item, kind, fallback) {
   }
   if (kind === "achievement-shelf") {
     return '<span class="room-achievement-shelf__back" aria-hidden="true"></span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--one" aria-hidden="true">✦</span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--two" aria-hidden="true">⌘</span><span class="room-achievement-shelf__badge room-achievement-shelf__badge--three" aria-hidden="true">+</span><span class="room-achievement-shelf__board" aria-hidden="true"></span>';
-  }
-  const imageUrl = getAccessoryImageUrl(item);
-  if (imageUrl && !isPinnedRoomDecoration(item)) {
-    return '<img src="' + escapeHtml(imageUrl) + '" alt="" />';
   }
   if (kind === "kitchen-cabinet") {
     return '<span class="room-art room-art--kitchen-cabinet" aria-hidden="true"><i></i><b></b></span>';
@@ -1178,7 +1185,7 @@ function renderRoomInventory() {
   elements.roomInventory.innerHTML = '<div class="room-inventory__heading"><span>Инвентарь · ' + slots.length + ' видов</span><small>Нажмите значок, чтобы поставить одну копию. Число на значке показывает, сколько свободных копий осталось.</small></div><div class="room-inventory__grid">' + slots.map(function (group) {
     const item = group.item;
     const itemId = roomInventoryItemId(item);
-    const imageUrl = getAccessoryImageUrl(item);
+    const imageUrl = getRoomDecorationImageUrl(item);
     const kind = roomDecorationKind(item);
     const visual = imageUrl
       ? '<img src="' + escapeHtml(imageUrl) + '" alt="" />'

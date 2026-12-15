@@ -8,7 +8,7 @@
     <link rel="icon" href="favicon.svg?v=forest-v1" type="image/svg+xml" />
     <title>Панель учителя · Лес открытий</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="admin.css" />
+    <link rel="stylesheet" href="admin.css?v=shop-icons-room-art-v1-20261215" />
   </head>
   <body class="admin-page">
     <header class="admin-header">
@@ -148,6 +148,34 @@
                   Цена в листьях
                   <input id="shopPrice" type="number" min="1" max="10000" value="20" inputmode="numeric" required />
                 </label>
+                <div class="shop-editor__wide shop-icon-editor">
+                  <span class="shop-icon-editor__title">Иконка в магазине <small>Выберите готовый значок для карточки товара.</small></span>
+                  <input id="shopIcon" type="hidden" value="" />
+                  <div class="shop-icon-picker" id="shopIconOptions" role="radiogroup" aria-label="Иконка товара в магазине">
+                    <button type="button" role="radio" aria-checked="true" data-shop-icon="" title="Автоматическая иконка"><span aria-hidden="true">✦</span><small>Авто</small></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🌿" title="Листья"><span aria-hidden="true">🌿</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="💡" title="Лампа"><span aria-hidden="true">💡</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🏆" title="Кубок"><span aria-hidden="true">🏆</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🗄️" title="Тумба"><span aria-hidden="true">🗄️</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🪑" title="Стул"><span aria-hidden="true">🪑</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🧊" title="Лёд"><span aria-hidden="true">🧊</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🍽️" title="Посуда"><span aria-hidden="true">🍽️</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🧃" title="Напиток"><span aria-hidden="true">🧃</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🫧" title="Пузырьки"><span aria-hidden="true">🫧</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🧸" title="Игрушка"><span aria-hidden="true">🧸</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🌀" title="Спиннер"><span aria-hidden="true">🌀</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="📚" title="Книги"><span aria-hidden="true">📚</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🎮" title="Игра"><span aria-hidden="true">🎮</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="📺" title="Телевизор"><span aria-hidden="true">📺</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🪵" title="Дерево"><span aria-hidden="true">🪵</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🎀" title="Бант"><span aria-hidden="true">🎀</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="✿" title="Цветок"><span aria-hidden="true">✿</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="✦" title="Звезда"><span aria-hidden="true">✦</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="⌂" title="Дом"><span aria-hidden="true">⌂</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="🍳" title="Кухня"><span aria-hidden="true">🍳</span></button>
+                    <button type="button" role="radio" aria-checked="false" data-shop-icon="★" title="Развлечение"><span aria-hidden="true">★</span></button>
+                  </div>
+                </div>
                 <label>
                   Место крепления
                   <select id="shopAttachmentSlot">
@@ -165,13 +193,21 @@
                   Лимит на ученика
                   <input id="shopLimit" type="number" min="1" max="100" value="1" inputmode="numeric" />
                 </label>
-                <label class="shop-editor__wide">
-                  Ссылка на картинку <small id="shopImageHelp">для аксессуара обязательна; лучше PNG или SVG с прозрачным фоном</small>
+                <label class="shop-editor__wide" id="shopAccessoryImageField">
+                  Картинка аксессуара на персонаже <small id="shopImageHelp">Для аксессуара обязательна; PNG или SVG с прозрачным фоном.</small>
                   <input id="shopImageUrl" type="text" maxlength="1000" placeholder="assets/accessories/hat.svg или https://…/hat.png" />
                 </label>
                 <div class="shop-image-preview" id="shopImagePreview" hidden>
-                  <span>Предпросмотр</span>
-                  <img id="shopImagePreviewImage" alt="Предпросмотр картинки товара" />
+                  <span>Предпросмотр аксессуара</span>
+                  <img id="shopImagePreviewImage" alt="Предпросмотр аксессуара на персонаже" />
+                </div>
+                <label class="shop-editor__wide" id="shopRoomImageField" hidden>
+                  Изображение предмета в комнате <small id="shopRoomImageHelp">Необязательно: без картинки используется встроенный рисунок предмета.</small>
+                  <input id="shopRoomImageUrl" type="text" maxlength="1000" placeholder="assets/room/bookshelf.svg или https://…/bookshelf.png" />
+                </label>
+                <div class="shop-image-preview" id="shopRoomImagePreview" hidden>
+                  <span>Предпросмотр предмета в комнате</span>
+                  <img id="shopRoomImagePreviewImage" alt="Предпросмотр изображения предмета в комнате" />
                 </div>
                 <label class="shop-editor__wide">
                   Описание
@@ -242,7 +278,7 @@
     </dialog>
 
     <script src="app.config.js"></script>
-    <script type="module" src="js/admin.js?v=kitchen-entertainment-v1-20261213"></script>
+    <script type="module" src="js/admin.js?v=shop-icons-room-art-v1-20261215"></script>
   </body>
 </html>
 
