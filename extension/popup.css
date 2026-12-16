@@ -53,6 +53,14 @@ button, input, select { font: inherit; }
 .button--primary { color: #fff; background: #173d33; }
 .button--soft { background: #e7f1e1; }
 .button--pdf { color: #fff; background: #32698f; }
+.timer-visibility { display: grid; gap: 5px; margin: 2px 0; padding: 9px; border: 1px solid #dce8d6; border-radius: 11px; background: #f5f8ef; }
+.timer-visibility h2 { margin: 0 0 2px; color: #496258; font-size: 11px; font-weight: 900; }
+.timer-visibility__button { width: 100%; min-height: 31px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #d9e5d4; border-radius: 8px; padding: 0 8px; color: #315b42; background: #fffefa; font-size: 10px; font-weight: 800; cursor: pointer; }
+.timer-visibility__button b { color: #72877b; font-size: 9px; font-weight: 900; }
+.timer-visibility__button[aria-pressed="false"] { border-color: #b6d2a8; background: #e8f2e1; }
+.timer-visibility__button[aria-pressed="false"] b { color: #315b42; }
+.timer-visibility__button:hover { border-color: #82a77a; }
+.timer-visibility__button:focus-visible { outline: 3px solid rgba(112,173,121,.3); outline-offset: 1px; }
 .tip { margin: 2px 1px 7px; color: #6d7c76; font-size: 10px; font-weight: 700; line-height: 1.4; }
 .size-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 1px 0 0; padding: 8px 10px; border-radius: 10px; color: #496258; background: #f1f7ed; font-size: 11px; font-weight: 900; }
 .size-control select { min-height: 29px; border: 1px solid #cbdac7; border-radius: 7px; padding: 0 6px; color: #173d33; background: #fff; font-size: 11px; font-weight: 800; }

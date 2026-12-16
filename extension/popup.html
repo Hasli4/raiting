@@ -30,6 +30,12 @@
         <button class="button button--soft" id="hideOverlay" type="button">
           Скрыть героев
         </button>
+        <section class="timer-visibility" id="timerVisibilityControls" aria-label="Показ таймеров">
+          <h2>Таймеры на экране</h2>
+          <button class="timer-visibility__button" type="button" data-timer-visibility="stopwatch" aria-pressed="true"><span>Общий секундомер</span><b data-timer-visibility-action>Скрыть</b></button>
+          <button class="timer-visibility__button" type="button" data-timer-visibility="oneMinute" aria-pressed="true"><span>Таймер на 1 минуту</span><b data-timer-visibility-action>Скрыть</b></button>
+          <button class="timer-visibility__button" type="button" data-timer-visibility="tenMinutes" aria-pressed="true"><span>Таймер на 10 минут</span><b data-timer-visibility-action>Скрыть</b></button>
+        </section>
         <label class="size-control" for="heroSize">
           Размер героев
           <select id="heroSize">

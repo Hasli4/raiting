@@ -1,5 +1,11 @@
 const DEFAULT_SITE_URL = "https://hasli4.github.io/raiting/";
 const HERO_SIZE_IDS = new Set(["small", "normal", "large"]);
+const TIMER_OPTIONS = [
+  { id: "stopwatch", label: "Общий секундомер" },
+  { id: "oneMinute", label: "Таймер на 1 минуту" },
+  { id: "tenMinutes", label: "Таймер на 10 минут" }
+];
+const timerHidden = {};
 
 const elements = {
   status: document.querySelector("#status"),
@@ -13,6 +19,7 @@ const elements = {
   openPdfViewer: document.querySelector("#openPdfViewer"),
   showOverlay: document.querySelector("#showOverlay"),
   hideOverlay: document.querySelector("#hideOverlay"),
+  timerVisibilityControls: document.querySelector("#timerVisibilityControls"),
   heroSize: document.querySelector("#heroSize")
 };
 
@@ -39,6 +46,43 @@ async function getHeroSize() {
   const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
   const heroSize = stored.classWorldOverlayPreferences?.heroSize;
   return HERO_SIZE_IDS.has(heroSize) ? heroSize : "normal";
+}
+
+function renderTimerVisibility() {
+  elements.timerVisibilityControls.querySelectorAll("[data-timer-visibility]").forEach(function (button) {
+    const visible = !timerHidden[button.dataset.timerVisibility];
+    button.setAttribute("aria-pressed", String(visible));
+    button.querySelector("[data-timer-visibility-action]").textContent = visible ? "Скрыть" : "Показать";
+  });
+}
+
+async function loadTimerVisibility() {
+  const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
+  const layout = stored.classWorldOverlayPreferences?.timerLayout || {};
+  const hidden = layout.hidden || {};
+  TIMER_OPTIONS.forEach(function (timer) {
+    timerHidden[timer.id] = Boolean(hidden[timer.id]);
+  });
+  renderTimerVisibility();
+}
+
+async function toggleTimerVisibility(id) {
+  const timer = TIMER_OPTIONS.find(function (item) { return item.id === id; });
+  if (!timer) return;
+  const nextHidden = !timerHidden[id];
+  const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
+  const preferences = stored.classWorldOverlayPreferences || {};
+  const layout = preferences.timerLayout || {};
+  const hidden = { ...(layout.hidden || {}), [id]: nextHidden };
+  await chrome.storage.local.set({
+    classWorldOverlayPreferences: {
+      ...preferences,
+      timerLayout: { ...layout, hidden: hidden }
+    }
+  });
+  timerHidden[id] = nextHidden;
+  renderTimerVisibility();
+  setStatus(timer.label + (nextHidden ? " скрыт." : " показан."));
 }
 
 async function saveHeroSize(value) {
@@ -164,6 +208,7 @@ async function updateView() {
   elements.supabaseUrl.value = config?.supabaseUrl || "";
   elements.publishableKey.value = config?.publishableKey || "";
   elements.heroSize.value = await getHeroSize();
+  await loadTimerVisibility();
   elements.actions.hidden = !config;
   if (config) {
     setStatus("Рейтинг подключён. Можно открыть героев на вкладке.");
@@ -182,10 +227,23 @@ elements.saveManual.addEventListener("click", saveManualConfig);
 elements.openPdfViewer.addEventListener("click", openPdfViewer);
 elements.showOverlay.addEventListener("click", showHeroes);
 elements.hideOverlay.addEventListener("click", hideHeroes);
+elements.timerVisibilityControls.addEventListener("click", function (event) {
+  const button = event.target.closest("[data-timer-visibility]");
+  if (!button) return;
+  toggleTimerVisibility(button.dataset.timerVisibility).catch(function () {
+    setStatus("Не удалось изменить видимость таймера.", true);
+  });
+});
 elements.heroSize.addEventListener("change", function () {
   saveHeroSize(elements.heroSize.value).catch(function () {
     setStatus("Не удалось сохранить размер героев.", true);
   });
+});
+
+chrome.storage.onChanged.addListener(function (changes, areaName) {
+  if (areaName === "local" && changes.classWorldOverlayPreferences) {
+    loadTimerVisibility().catch(function () {});
+  }
 });
 
 updateView();
