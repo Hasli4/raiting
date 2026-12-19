@@ -105,6 +105,8 @@
 .shop-editor__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .shop-editor__wide { grid-column: 1 / -1; }
 .shop-editor label small { color: var(--muted); font-size: 10px; font-weight: 800; }
+.shop-editor input[type="file"] { min-height: 44px; padding: 6px; background: #fffefa; }
+.shop-editor input[type="file"]::file-selector-button { margin-right: 10px; border: 0; border-radius: 8px; padding: 8px 11px; color: #173d33; background: #e7f1df; font: inherit; font-weight: 900; cursor: pointer; }
 .shop-editor textarea { width: 100%; resize: vertical; border: 1px solid #c8d8c8; border-radius: 11px; padding: 10px 12px; outline: none; color: var(--ink); background: #fff; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.4; }
 .shop-editor textarea:focus { border-color: #57946d; box-shadow: 0 0 0 3px rgba(115, 174, 120, .18); }
 .shop-editor__checks { display: flex; flex-wrap: wrap; gap: 15px; margin: 16px 0; }

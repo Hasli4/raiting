@@ -8,7 +8,7 @@
     <link rel="icon" href="favicon.svg?v=forest-v1" type="image/svg+xml" />
     <title>Панель учителя · Лес открытий</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="admin.css?v=shop-icons-room-art-v1-20261215" />
+    <link rel="stylesheet" href="admin.css?v=shop-image-upload-v1-20261216" />
   </head>
   <body class="admin-page">
     <header class="admin-header">
@@ -129,6 +129,8 @@
             </div>
             <form class="shop-editor" id="shopItemForm">
               <input id="shopItemId" type="hidden" />
+              <input id="shopImageUrl" type="hidden" />
+              <input id="shopRoomImageUrl" type="hidden" />
               <div class="shop-editor__grid">
                 <label class="shop-editor__wide">
                   Название
@@ -194,16 +196,16 @@
                   <input id="shopLimit" type="number" min="1" max="100" value="1" inputmode="numeric" />
                 </label>
                 <label class="shop-editor__wide" id="shopAccessoryImageField">
-                  Картинка аксессуара на персонаже <small id="shopImageHelp">Для аксессуара обязательна; PNG или SVG с прозрачным фоном.</small>
-                  <input id="shopImageUrl" type="text" maxlength="1000" placeholder="assets/accessories/hat.svg или https://…/hat.png" />
+                  Картинка аксессуара на персонаже <small id="shopImageHelp">Выберите PNG, JPEG или WebP до 2 МБ. Для аксессуара лучше изображение с прозрачным фоном.</small>
+                  <input id="shopImageFile" type="file" accept="image/png,image/jpeg,image/webp" />
                 </label>
                 <div class="shop-image-preview" id="shopImagePreview" hidden>
                   <span>Предпросмотр аксессуара</span>
                   <img id="shopImagePreviewImage" alt="Предпросмотр аксессуара на персонаже" />
                 </div>
                 <label class="shop-editor__wide" id="shopRoomImageField" hidden>
-                  Изображение предмета в комнате <small id="shopRoomImageHelp">Необязательно: без картинки используется встроенный рисунок предмета.</small>
-                  <input id="shopRoomImageUrl" type="text" maxlength="1000" placeholder="assets/room/bookshelf.svg или https://…/bookshelf.png" />
+                  Изображение предмета в комнате <small id="shopRoomImageHelp">Необязательно. Выберите PNG, JPEG или WebP до 2 МБ; файл сохранится в хранилище проекта.</small>
+                  <input id="shopRoomImageFile" type="file" accept="image/png,image/jpeg,image/webp" />
                 </label>
                 <div class="shop-image-preview" id="shopRoomImagePreview" hidden>
                   <span>Предпросмотр предмета в комнате</span>
@@ -278,7 +280,7 @@
     </dialog>
 
     <script src="app.config.js"></script>
-    <script type="module" src="js/admin.js?v=shop-icons-room-art-v1-20261215"></script>
+    <script type="module" src="js/admin.js?v=shop-image-upload-v1-20261216"></script>
   </body>
 </html>
 

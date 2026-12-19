@@ -30,6 +30,10 @@ const SHOP_CATEGORIES = {
   entertainment: "Развлечение героя"
 };
 
+const SHOP_IMAGE_BUCKET = "custom-accessories";
+const SHOP_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+const SHOP_IMAGE_EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
 const ATTACHMENT_SLOTS = {
   head: "Голова",
   face: "Лицо",
@@ -98,11 +102,13 @@ const elements = {
   shopIcon: document.querySelector("#shopIcon"),
   shopIconOptions: document.querySelector("#shopIconOptions"),
   shopImageUrl: document.querySelector("#shopImageUrl"),
+  shopImageFile: document.querySelector("#shopImageFile"),
   shopAccessoryImageField: document.querySelector("#shopAccessoryImageField"),
   shopImageHelp: document.querySelector("#shopImageHelp"),
   shopImagePreview: document.querySelector("#shopImagePreview"),
   shopImagePreviewImage: document.querySelector("#shopImagePreviewImage"),
   shopRoomImageUrl: document.querySelector("#shopRoomImageUrl"),
+  shopRoomImageFile: document.querySelector("#shopRoomImageFile"),
   shopRoomImageField: document.querySelector("#shopRoomImageField"),
   shopRoomImageHelp: document.querySelector("#shopRoomImageHelp"),
   shopRoomImagePreview: document.querySelector("#shopRoomImagePreview"),
@@ -140,7 +146,10 @@ const state = {
   featureRollouts: [],
   customPlacementPurchase: null,
   customPlacement: null,
-  placementDrag: null
+  placementDrag: null,
+  shopAccessoryPreviewUrl: "",
+  shopRoomPreviewUrl: "",
+  shopItemOriginal: null
 };
 
 function escapeHtml(value) {
@@ -302,10 +311,18 @@ function statusLabel(status) {
   return PURCHASE_STATUSES[status] || status;
 }
 
+function publicImageUrl(source) {
+  const value = String(source || "").trim();
+  if (!value || /^javascript:/i.test(value) || /^data:/i.test(value)) return "";
+  if (!value.startsWith("storage:")) return value;
+  const parts = value.slice("storage:".length).replace(/^\/+/, "").split("/").filter(Boolean);
+  const bucket = parts.shift();
+  if (!bucket || !parts.length || !config.supabaseUrl) return "";
+  return String(config.supabaseUrl).replace(/\/$/, "") + "/storage/v1/object/public/" + encodeURIComponent(bucket) + "/" + parts.map(encodeURIComponent).join("/");
+}
+
 function customAccessoryImageUrl(path) {
-  const cleanPath = String(path || "").replace(/^\/+/, "");
-  if (!cleanPath || !config.supabaseUrl) return "";
-  return String(config.supabaseUrl).replace(/\/$/, "") + "/storage/v1/object/public/custom-accessories/" + cleanPath.split("/").map(encodeURIComponent).join("/");
+  return publicImageUrl("storage:" + SHOP_IMAGE_BUCKET + "/" + String(path || "").replace(/^\/+/, ""));
 }
 
 function getAccessoryPosition(slot, avatarId) {
@@ -441,7 +458,40 @@ function endPlacementDrag(event) {
   renderCustomPlacementEditor();
 }
 
+function releaseShopImagePreviews() {
+  ["shopAccessoryPreviewUrl", "shopRoomPreviewUrl"].forEach(function (key) {
+    if (state[key]) URL.revokeObjectURL(state[key]);
+    state[key] = "";
+  });
+}
+
+function getShopImageExtension(file) {
+  return file && SHOP_IMAGE_EXTENSIONS[file.type] ? SHOP_IMAGE_EXTENSIONS[file.type] : "";
+}
+
+function handleShopImageFileChange(kind) {
+  const accessory = kind === "accessory";
+  const input = accessory ? elements.shopImageFile : elements.shopRoomImageFile;
+  const previewKey = accessory ? "shopAccessoryPreviewUrl" : "shopRoomPreviewUrl";
+  if (state[previewKey]) URL.revokeObjectURL(state[previewKey]);
+  state[previewKey] = "";
+  const file = input.files && input.files[0];
+  if (file) {
+    if (!getShopImageExtension(file) || file.size > SHOP_IMAGE_MAX_BYTES) {
+      input.value = "";
+      setMessage(elements.shopMessage, "Подойдёт PNG, JPEG или WebP размером до 2 МБ.");
+      updateShopImagePreview();
+      return;
+    }
+    state[previewKey] = URL.createObjectURL(file);
+    setMessage(elements.shopMessage, "Изображение выбрано. Оно загрузится в Supabase при сохранении товара.", true);
+  }
+  updateShopImagePreview();
+}
+
 function resetShopEditor() {
+  releaseShopImagePreviews();
+  state.shopItemOriginal = null;
   elements.shopItemForm.reset();
   elements.shopItemId.value = "";
   elements.shopFormTitle.textContent = "Новый товар";
@@ -451,10 +501,14 @@ function resetShopEditor() {
   elements.shopLimit.value = "1";
   elements.shopAttachmentSlot.value = "head";
   elements.shopIcon.value = "";
+  elements.shopImageUrl.value = "";
   elements.shopRoomImageUrl.value = "";
+  elements.shopImageFile.value = "";
+  elements.shopRoomImageFile.value = "";
   elements.shopRequiresTeacher.checked = false;
   elements.shopIsActive.checked = true;
   elements.shopCategory.disabled = false;
+  elements.shopAttachmentSlot.disabled = false;
   elements.shopRequiresTeacher.disabled = false;
   setMessage(elements.shopMessage, "");
   syncShopFormCategory();
@@ -469,10 +523,10 @@ function syncShopFormCategory() {
   const isRoomItem = ["home_decoration", "kitchen", "entertainment"].includes(category);
   elements.shopAccessoryImageField.hidden = !isAccessory;
   elements.shopRoomImageField.hidden = !isRoomItem;
-  elements.shopImageUrl.required = isAccessory;
-  elements.shopRoomImageUrl.required = false;
-  elements.shopImageHelp.textContent = "PNG или SVG с прозрачным фоном: это изображение будет надето на героя.";
-  elements.shopRoomImageHelp.textContent = "Необязательно. Это изображение размещается в комнате; если оставить пустым, появится встроенный рисунок.";
+  elements.shopImageFile.required = isAccessory && !elements.shopImageUrl.value.trim();
+  elements.shopRoomImageFile.required = false;
+  elements.shopImageHelp.textContent = "PNG, JPEG или WebP до 2 МБ. Для аксессуара лучше изображение с прозрачным фоном.";
+  elements.shopRoomImageHelp.textContent = "Необязательно. PNG, JPEG или WebP до 2 МБ; пустое поле оставит встроенный рисунок.";
   if (category === "teacher_bonus") {
     slot.value = "none";
     slot.disabled = true;
@@ -509,25 +563,27 @@ function renderShopIconPicker() {
 }
 
 function updateShopImagePreview() {
-  const safeImageSource = function (value) {
-    const source = String(value || "").trim();
-    return source && !/^javascript:/i.test(source) && !/^data:/i.test(source) ? source : "";
-  };
-  const accessorySource = elements.shopAccessoryImageField.hidden ? "" : safeImageSource(elements.shopImageUrl.value);
-  const roomSource = elements.shopRoomImageField.hidden ? "" : safeImageSource(elements.shopRoomImageUrl.value);
+  const accessorySource = elements.shopAccessoryImageField.hidden ? "" : state.shopAccessoryPreviewUrl || publicImageUrl(elements.shopImageUrl.value);
+  const roomSource = elements.shopRoomImageField.hidden ? "" : state.shopRoomPreviewUrl || publicImageUrl(elements.shopRoomImageUrl.value);
   elements.shopImagePreview.hidden = !accessorySource;
   elements.shopRoomImagePreview.hidden = !roomSource;
   if (accessorySource) elements.shopImagePreviewImage.src = accessorySource;
+  else elements.shopImagePreviewImage.removeAttribute("src");
   if (roomSource) elements.shopRoomImagePreviewImage.src = roomSource;
+  else elements.shopRoomImagePreviewImage.removeAttribute("src");
 }
 
 function renderShopItems() {
   const rows = state.shopItems.map(function (item) {
     const fallbackIcon = item.category === "pet_accessory" ? "✿" : item.category === "kitchen" ? "🍳" : item.category === "entertainment" ? "★" : item.category === "home_decoration" ? "⌂" : "✦";
+    const itemImageSource = item.category === "pet_accessory"
+      ? item.image_url
+      : ["home_decoration", "kitchen", "entertainment"].includes(item.category) ? item.room_image_url : "";
+    const itemImageUrl = publicImageUrl(itemImageSource);
     const image = item.shop_icon
       ? '<span class="shop-admin-item__preset-icon" aria-hidden="true">' + escapeHtml(item.shop_icon) + '</span>'
-      : item.image_url
-        ? '<img src="' + escapeHtml(item.image_url) + '" alt="" />'
+      : itemImageUrl
+        ? '<img src="' + escapeHtml(itemImageUrl) + '" alt="" />'
         : fallbackIcon;
     const stateText = item.is_active ? "Виден ученикам" : "Скрыт";
     return '<article class="shop-admin-item" data-shop-item-id="' + item.id + '">' +
@@ -700,6 +756,10 @@ async function loadPurchases() {
 
 function editShopItem(item) {
   if (!item) return;
+  releaseShopImagePreviews();
+  state.shopItemOriginal = { image_url: item.image_url || "", room_image_url: item.room_image_url || "" };
+  elements.shopImageFile.value = "";
+  elements.shopRoomImageFile.value = "";
   elements.shopItemId.value = item.id;
   elements.shopFormTitle.textContent = "Редактирование товара";
   elements.resetShopItem.hidden = false;
@@ -725,14 +785,49 @@ function editShopItem(item) {
   elements.shopItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function shopManagedImagePath(source) {
+  const prefix = "storage:" + SHOP_IMAGE_BUCKET + "/shop-items/";
+  return String(source || "").startsWith(prefix) ? String(source).slice(("storage:" + SHOP_IMAGE_BUCKET + "/").length) : "";
+}
+
+async function uploadShopImageFile(file) {
+  const extension = getShopImageExtension(file);
+  if (!extension || file.size > SHOP_IMAGE_MAX_BYTES) throw new Error("Подойдёт PNG, JPEG или WebP размером до 2 МБ.");
+  const path = "shop-items/" + crypto.randomUUID() + "." + extension;
+  const upload = await state.client.storage.from(SHOP_IMAGE_BUCKET).upload(path, file, {
+    cacheControl: "31536000",
+    upsert: false,
+    contentType: file.type
+  });
+  if (upload.error) throw new Error("Не удалось загрузить изображение: " + upload.error.message);
+  return "storage:" + SHOP_IMAGE_BUCKET + "/" + path;
+}
+
+async function removeShopImageSources(sources) {
+  const paths = Array.from(new Set((sources || []).map(shopManagedImagePath).filter(Boolean)));
+  if (!paths.length) return;
+  const result = await state.client.storage.from(SHOP_IMAGE_BUCKET).remove(paths);
+  if (result.error) console.warn("Не удалось удалить лишние изображения товара:", result.error);
+}
+
+async function cleanupReplacedShopImages(original, savedItem) {
+  if (!original || !savedItem) return;
+  const retained = new Set([savedItem.image_url, savedItem.room_image_url].filter(Boolean));
+  const removed = [original.image_url, original.room_image_url].filter(function (source) { return source && !retained.has(source); });
+  await removeShopImageSources(removed);
+}
+
 async function saveShopItem(event) {
   event.preventDefault();
   setMessage(elements.shopMessage, "");
   const price = Number(elements.shopPrice.value);
   const limitText = elements.shopLimit.value.trim();
   const limit = limitText === "" ? null : Number(limitText);
-  const isAccessory = elements.shopCategory.value === "pet_accessory";
-  const isRoomItem = ["home_decoration", "kitchen", "entertainment"].includes(elements.shopCategory.value);
+  const category = elements.shopCategory.value;
+  const isAccessory = category === "pet_accessory";
+  const isRoomItem = ["home_decoration", "kitchen", "entertainment"].includes(category);
+  const accessoryFile = isAccessory && elements.shopImageFile.files ? elements.shopImageFile.files[0] : null;
+  const roomFile = isRoomItem && elements.shopRoomImageFile.files ? elements.shopRoomImageFile.files[0] : null;
   if (!Number.isInteger(price) || price < 1 || price > 10000) {
     setMessage(elements.shopMessage, "Цена: целое число от 1 до 10 000.");
     return;
@@ -741,32 +836,68 @@ async function saveShopItem(event) {
     setMessage(elements.shopMessage, "Лимит: целое число от 1 до 100 или пустое поле.");
     return;
   }
-  if (isAccessory && !elements.shopImageUrl.value.trim()) {
-    setMessage(elements.shopMessage, "Для аксессуара нужна отдельная картинка.");
+  if (isAccessory && !elements.shopImageUrl.value.trim() && !accessoryFile) {
+    setMessage(elements.shopMessage, "Для аксессуара выберите картинку с компьютера.");
     return;
   }
-  const result = await state.client.rpc("admin_save_shop_item", {
-    p_item_id: elements.shopItemId.value || null,
-    p_title: elements.shopTitle.value.trim(),
-    p_description: elements.shopDescription.value.trim(),
-    p_price: price,
-    p_category: elements.shopCategory.value,
-    p_image_url: isAccessory ? elements.shopImageUrl.value.trim() : "",
-    p_shop_icon: elements.shopIcon.value,
-    p_room_image_url: isRoomItem ? elements.shopRoomImageUrl.value.trim() : "",
-    p_attachment_slot: elements.shopAttachmentSlot.value,
-    p_requires_teacher_approval: elements.shopRequiresTeacher.checked,
-    p_per_student_limit: limit,
-    p_is_active: elements.shopIsActive.checked
-  });
-  if (result.error) {
-    console.error("Не удалось сохранить товар:", result.error);
-    setMessage(elements.shopMessage, "Не удалось сохранить товар: " + result.error.message);
-    return;
+  for (const file of [accessoryFile, roomFile].filter(Boolean)) {
+    if (!getShopImageExtension(file) || file.size > SHOP_IMAGE_MAX_BYTES) {
+      setMessage(elements.shopMessage, "Подойдёт PNG, JPEG или WebP размером до 2 МБ.");
+      return;
+    }
   }
-  resetShopEditor();
-  setMessage(elements.shopMessage, "Товар сохранён.", true);
-  await loadShopItems();
+
+  const submitButton = elements.shopItemForm.querySelector("button[type=submit]");
+  submitButton.disabled = true;
+  const uploadedSources = [];
+  let rpcStarted = false;
+  try {
+    let imageUrl = isAccessory ? elements.shopImageUrl.value.trim() : "";
+    let roomImageUrl = isRoomItem ? elements.shopRoomImageUrl.value.trim() : "";
+    if (accessoryFile) {
+      setMessage(elements.shopMessage, "Загружаю картинку аксессуара…", true);
+      imageUrl = await uploadShopImageFile(accessoryFile);
+      uploadedSources.push(imageUrl);
+    }
+    if (roomFile) {
+      setMessage(elements.shopMessage, "Загружаю изображение предмета…", true);
+      roomImageUrl = await uploadShopImageFile(roomFile);
+      uploadedSources.push(roomImageUrl);
+    }
+
+    setMessage(elements.shopMessage, "Сохраняю товар…", true);
+    rpcStarted = true;
+    const result = await state.client.rpc("admin_save_shop_item", {
+      p_item_id: elements.shopItemId.value || null,
+      p_title: elements.shopTitle.value.trim(),
+      p_description: elements.shopDescription.value.trim(),
+      p_price: price,
+      p_category: category,
+      p_image_url: isAccessory ? imageUrl : "",
+      p_shop_icon: elements.shopIcon.value,
+      p_room_image_url: isRoomItem ? roomImageUrl : "",
+      p_attachment_slot: elements.shopAttachmentSlot.value,
+      p_requires_teacher_approval: elements.shopRequiresTeacher.checked,
+      p_per_student_limit: limit,
+      p_is_active: elements.shopIsActive.checked
+    });
+    if (result.error) {
+      await removeShopImageSources(uploadedSources);
+      uploadedSources.length = 0;
+      throw new Error(result.error.message);
+    }
+    const savedItem = Array.isArray(result.data) ? result.data[0] : result.data;
+    await cleanupReplacedShopImages(state.shopItemOriginal, savedItem);
+    resetShopEditor();
+    setMessage(elements.shopMessage, "Товар сохранён.", true);
+    await loadShopItems();
+  } catch (error) {
+    console.error("Не удалось сохранить товар:", error);
+    if (!rpcStarted && uploadedSources.length) await removeShopImageSources(uploadedSources);
+    setMessage(elements.shopMessage, "Не удалось сохранить товар: " + (error.message || "неизвестная ошибка") + " Отправьте это сообщение преподавателю.");
+  } finally {
+    submitButton.disabled = false;
+  }
 }
 
 async function reviewPurchase(purchaseId, nextStatus) {
@@ -1003,8 +1134,8 @@ function wireEvents() {
     elements.shopIcon.value = button.dataset.shopIcon;
     renderShopIconPicker();
   });
-  elements.shopImageUrl.addEventListener("input", updateShopImagePreview);
-  elements.shopRoomImageUrl.addEventListener("input", updateShopImagePreview);
+  elements.shopImageFile.addEventListener("change", function () { handleShopImageFileChange("accessory"); });
+  elements.shopRoomImageFile.addEventListener("change", function () { handleShopImageFileChange("room"); });
   elements.shopItemForm.addEventListener("submit", saveShopItem);
   elements.resetShopItem.addEventListener("click", resetShopEditor);
   elements.refreshShop.addEventListener("click", loadShopItems);
