@@ -111,6 +111,7 @@
 .shop-image-preview { display: flex; align-items: center; gap: 11px; min-height: 58px; grid-column: 1 / -1; padding: 8px 11px; border: 1px dashed #b8cdb4; border-radius: 12px; color: var(--muted); background: #f7fbf2; font-size: 11px; font-weight: 900; }
 .shop-image-preview img { width: 46px; height: 46px; object-fit: contain; border-radius: 10px; background: #edf6e7; }
 .shop-image-preview[hidden] { display: none; }
+#shopAccessoryImageField[hidden], #shopRoomImageField[hidden] { display: none; }
 .shop-icon-editor { display: grid; gap: 9px; }
 .shop-icon-editor__title { display: grid; gap: 4px; color: var(--ink); font-size: 12px; font-weight: 900; }
 .shop-icon-editor__title small { color: var(--muted); font-size: 10px; font-weight: 800; }
