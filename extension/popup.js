@@ -5,7 +5,7 @@ const TIMER_OPTIONS = [
   { id: "oneMinute", label: "Таймер на 1 минуту" },
   { id: "tenMinutes", label: "Таймер на 10 минут" }
 ];
-const timerHidden = {};
+const timerSuppressed = {};
 
 const elements = {
   status: document.querySelector("#status"),
@@ -50,7 +50,7 @@ async function getHeroSize() {
 
 function renderTimerVisibility() {
   elements.timerVisibilityControls.querySelectorAll("[data-timer-visibility]").forEach(function (button) {
-    const visible = !timerHidden[button.dataset.timerVisibility];
+    const visible = !timerSuppressed[button.dataset.timerVisibility];
     button.setAttribute("aria-pressed", String(visible));
     button.querySelector("[data-timer-visibility-action]").textContent = visible ? "Скрыть" : "Показать";
   });
@@ -59,9 +59,9 @@ function renderTimerVisibility() {
 async function loadTimerVisibility() {
   const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
   const layout = stored.classWorldOverlayPreferences?.timerLayout || {};
-  const hidden = layout.hidden || {};
+  const suppressed = layout.suppressed || {};
   TIMER_OPTIONS.forEach(function (timer) {
-    timerHidden[timer.id] = Boolean(hidden[timer.id]);
+    timerSuppressed[timer.id] = Boolean(suppressed[timer.id]);
   });
   renderTimerVisibility();
 }
@@ -69,20 +69,22 @@ async function loadTimerVisibility() {
 async function toggleTimerVisibility(id) {
   const timer = TIMER_OPTIONS.find(function (item) { return item.id === id; });
   if (!timer) return;
-  const nextHidden = !timerHidden[id];
+  const nextSuppressed = !timerSuppressed[id];
   const stored = await chrome.storage.local.get(["classWorldOverlayPreferences"]);
   const preferences = stored.classWorldOverlayPreferences || {};
   const layout = preferences.timerLayout || {};
-  const hidden = { ...(layout.hidden || {}), [id]: nextHidden };
+  const suppressed = { ...(layout.suppressed || {}), [id]: nextSuppressed };
+  const hidden = { ...(layout.hidden || {}) };
+  if (!nextSuppressed) hidden[id] = false;
   await chrome.storage.local.set({
     classWorldOverlayPreferences: {
       ...preferences,
-      timerLayout: { ...layout, hidden: hidden }
+      timerLayout: { ...layout, hidden: hidden, suppressed: suppressed }
     }
   });
-  timerHidden[id] = nextHidden;
+  timerSuppressed[id] = nextSuppressed;
   renderTimerVisibility();
-  setStatus(timer.label + (nextHidden ? " скрыт." : " показан."));
+  setStatus(timer.label + (nextSuppressed ? " и кнопка показа скрыты." : " показан."));
 }
 
 async function saveHeroSize(value) {

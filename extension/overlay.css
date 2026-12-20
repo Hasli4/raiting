@@ -36,12 +36,16 @@
 
 .cw-timer[hidden] { display: none; }
 .cw-timer.is-dragging { cursor: grabbing; opacity: .88; box-shadow: 0 8px 22px rgba(26, 61, 42, .31); }
-.cw-timer__top { display: grid; grid-template-columns: 15px minmax(0, 1fr) 16px; align-items: center; gap: 3px; min-height: 13px; cursor: grab; }
+.cw-timer__top { display: grid; grid-template-columns: 15px minmax(0, 1fr) 25px 16px; align-items: center; gap: 3px; min-height: 13px; cursor: grab; }
 .cw-timer__drag { display: grid; width: 15px; height: 16px; place-items: center; color: #7a927e; cursor: grab; font-size: 16px; line-height: 1; }
 .cw-timer__title { display: block; overflow: hidden; color: #617c6b; font-size: 9px; font-weight: 900; line-height: 1.1; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
 .cw-timer__close { width: 16px; min-height: 16px !important; border-radius: 5px !important; padding: 0 !important; color: #67806f !important; background: transparent !important; font-size: 16px !important; font-weight: 500 !important; line-height: 1 !important; }
 .cw-timer__close:hover { color: #a14535 !important; background: #f4ddd5 !important; }
+.cw-timer__size { width: 25px; min-height: 16px !important; border-radius: 5px !important; padding: 0 2px !important; color: #315b42 !important; background: #e4f0dc !important; font-size: 9px !important; line-height: 1 !important; }
+.cw-timer__size:hover { background: #cfe6c8 !important; }
+.cw-timer.is-large { min-width: 134px; padding: 10px 10px 8px; }
 .cw-timer strong { display: block; margin: 3px 0 6px; color: #173d33; font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 1000; line-height: 1; letter-spacing: -.04em; }
+.cw-timer.is-large strong { margin: 4px 0 8px; font-size: 30px; letter-spacing: -.03em; }
 .cw-timer > div { display: grid; grid-template-columns: minmax(0, 1fr) 25px; gap: 4px; }
 .cw-timer button { min-height: 24px; border: 0; border-radius: 7px; padding: 0 6px; color: #fff; background: #28734e; font: inherit; font-size: 9px; font-weight: 900; cursor: pointer; }
 .cw-timer button:hover { background: #195b3b; }

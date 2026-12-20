@@ -43,7 +43,7 @@
     clock: {
       renderTimer: null,
       drag: null,
-      layout: { positions: {}, hidden: {} },
+      layout: { positions: {}, hidden: {}, suppressed: {}, large: {} },
       stopwatch: { elapsed: 0, startedAt: Date.now(), running: true },
       oneMinute: { duration: 60 * 1000, remaining: 60 * 1000, startedAt: null, running: false, finished: false },
       tenMinutes: { duration: 10 * 60 * 1000, remaining: 10 * 60 * 1000, startedAt: null, running: false, finished: false }
@@ -67,13 +67,17 @@
     const source = value && typeof value === "object" ? value : {};
     const positions = source.positions && typeof source.positions === "object" ? source.positions : {};
     const hidden = source.hidden && typeof source.hidden === "object" ? source.hidden : {};
-    const result = { positions: {}, hidden: {} };
+    const suppressed = source.suppressed && typeof source.suppressed === "object" ? source.suppressed : {};
+    const large = source.large && typeof source.large === "object" ? source.large : {};
+    const result = { positions: {}, hidden: {}, suppressed: {}, large: {} };
     TIMER_IDS.forEach(function (id) {
       const position = positions[id];
       if (position && Number.isFinite(Number(position.x)) && Number.isFinite(Number(position.y))) {
         result.positions[id] = { x: Number(position.x), y: Number(position.y) };
       }
       result.hidden[id] = Boolean(hidden[id]);
+      result.suppressed[id] = Boolean(suppressed[id]);
+      result.large[id] = Boolean(large[id]);
     });
     return result;
   }
@@ -96,6 +100,14 @@
     TIMER_IDS.forEach(function (id) {
       const card = timerCard(id);
       if (!card) return;
+      card.classList.toggle("is-large", Boolean(state.clock.layout.large[id]));
+      const sizeButton = card.querySelector("[data-clock-action^=\"size-\"]");
+      if (sizeButton) {
+        const large = Boolean(state.clock.layout.large[id]);
+        sizeButton.textContent = large ? "A−" : "A+";
+        sizeButton.setAttribute("aria-label", large ? "Уменьшить цифры таймера" : "Увеличить цифры таймера");
+        sizeButton.title = large ? "Уменьшить цифры" : "Увеличить цифры";
+      }
       const stored = state.clock.layout.positions[id];
       const initial = stored || {
         x: window.innerWidth - (card.offsetWidth || 94) - TIMER_DEFAULT_RIGHT[id],
@@ -104,7 +116,7 @@
       const position = clampTimerPosition(card, initial.x, initial.y);
       card.style.left = position.x + "px";
       card.style.top = position.y + "px";
-      card.hidden = Boolean(state.clock.layout.hidden[id]);
+      card.hidden = Boolean(state.clock.layout.suppressed[id] || state.clock.layout.hidden[id]);
     });
     updateTimerDock();
   }
@@ -128,7 +140,7 @@
     const dock = state.timers.querySelector("[data-timer-dock]");
     if (!dock) return;
     const labels = { stopwatch: "Общий", oneMinute: "1 мин", tenMinutes: "10 мин" };
-    const hiddenIds = TIMER_IDS.filter(function (id) { return state.clock.layout.hidden[id]; });
+    const hiddenIds = TIMER_IDS.filter(function (id) { return state.clock.layout.hidden[id] && !state.clock.layout.suppressed[id]; });
     dock.hidden = hiddenIds.length === 0;
     dock.innerHTML = hiddenIds.map(function (id) {
       return '<button type="button" data-clock-action="show-' + id + '">Показать: ' + labels[id] + '</button>';
@@ -138,6 +150,13 @@
   function setTimerHidden(id, hidden) {
     if (!TIMER_IDS.includes(id)) return;
     state.clock.layout.hidden[id] = Boolean(hidden);
+    applyTimerLayout();
+    saveTimerLayout();
+  }
+
+  function setTimerLarge(id, large) {
+    if (!TIMER_IDS.includes(id)) return;
+    state.clock.layout.large[id] = Boolean(large);
     applyTimerLayout();
     saveTimerLayout();
   }
@@ -287,9 +306,9 @@
 
   function timerMarkup() {
     return '<aside class="cw-timers" aria-label="Таймеры урока">' +
-      '<section class="cw-timer" data-clock-card="stopwatch"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">Общий</span><button type="button" class="cw-timer__close" data-clock-action="hide-stopwatch" aria-label="Скрыть общий секундомер">×</button></div><strong data-clock-value="stopwatch">00:00</strong><div><button type="button" data-clock-action="toggle-stopwatch">Пауза</button><button type="button" class="cw-timer__reset" data-clock-action="reset-stopwatch" aria-label="Сбросить общий секундомер">↺</button></div></section>' +
-      '<section class="cw-timer" data-clock-card="oneMinute"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">1 минута</span><button type="button" class="cw-timer__close" data-clock-action="hide-oneMinute" aria-label="Скрыть таймер на одну минуту">×</button></div><strong data-clock-value="oneMinute">01:00</strong><div><button type="button" data-clock-action="toggle-oneMinute">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-oneMinute" aria-label="Перезапустить таймер на одну минуту">↺</button></div></section>' +
-      '<section class="cw-timer" data-clock-card="tenMinutes"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">10 минут</span><button type="button" class="cw-timer__close" data-clock-action="hide-tenMinutes" aria-label="Скрыть таймер на десять минут">×</button></div><strong data-clock-value="tenMinutes">10:00</strong><div><button type="button" data-clock-action="toggle-tenMinutes">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-tenMinutes" aria-label="Перезапустить таймер на десять минут">↺</button></div></section>' +
+      '<section class="cw-timer" data-clock-card="stopwatch"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">Общий</span><button type="button" class="cw-timer__size" data-clock-action="size-stopwatch" aria-label="Увеличить цифры секундомера" title="Увеличить цифры">A+</button><button type="button" class="cw-timer__close" data-clock-action="hide-stopwatch" aria-label="Скрыть общий секундомер">×</button></div><strong data-clock-value="stopwatch">00:00</strong><div><button type="button" data-clock-action="toggle-stopwatch">Пауза</button><button type="button" class="cw-timer__reset" data-clock-action="reset-stopwatch" aria-label="Сбросить общий секундомер">↺</button></div></section>' +
+      '<section class="cw-timer" data-clock-card="oneMinute"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">1 минута</span><button type="button" class="cw-timer__size" data-clock-action="size-oneMinute" aria-label="Увеличить цифры таймера" title="Увеличить цифры">A+</button><button type="button" class="cw-timer__close" data-clock-action="hide-oneMinute" aria-label="Скрыть таймер на одну минуту">×</button></div><strong data-clock-value="oneMinute">01:00</strong><div><button type="button" data-clock-action="toggle-oneMinute">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-oneMinute" aria-label="Перезапустить таймер на одну минуту">↺</button></div></section>' +
+      '<section class="cw-timer" data-clock-card="tenMinutes"><div class="cw-timer__top" data-timer-drag title="Перетащить таймер"><span class="cw-timer__drag" aria-hidden="true">⠿</span><span class="cw-timer__title">10 минут</span><button type="button" class="cw-timer__size" data-clock-action="size-tenMinutes" aria-label="Увеличить цифры таймера" title="Увеличить цифры">A+</button><button type="button" class="cw-timer__close" data-clock-action="hide-tenMinutes" aria-label="Скрыть таймер на десять минут">×</button></div><strong data-clock-value="tenMinutes">10:00</strong><div><button type="button" data-clock-action="toggle-tenMinutes">Старт</button><button type="button" class="cw-timer__reset" data-clock-action="reset-tenMinutes" aria-label="Перезапустить таймер на десять минут">↺</button></div></section>' +
       '</aside><div class="cw-timer-dock" data-timer-dock aria-label="Скрытые таймеры"></div>';
   }
 
@@ -297,6 +316,9 @@
     const button = event.target.closest("[data-clock-action]");
     if (!button) return;
     const action = button.dataset.clockAction;
+    if (action === "size-stopwatch") setTimerLarge("stopwatch", !state.clock.layout.large.stopwatch);
+    if (action === "size-oneMinute") setTimerLarge("oneMinute", !state.clock.layout.large.oneMinute);
+    if (action === "size-tenMinutes") setTimerLarge("tenMinutes", !state.clock.layout.large.tenMinutes);
     if (action === "toggle-stopwatch") toggleStopwatch();
     if (action === "reset-stopwatch") resetStopwatch();
     if (action === "toggle-oneMinute") toggleCountdown("oneMinute");
