@@ -84,6 +84,7 @@ const elements = {
   shopPanel: document.querySelector("#shopPanel"),
   betaPanel: document.querySelector("#betaPanel"),
   backupPanel: document.querySelector("#backupPanel"),
+  modulePanel: document.querySelector("#modulePanel"),
   backupMessage: document.querySelector("#backupMessage"),
   createStudentBackup: document.querySelector("#createStudentBackup"),
   betaMessage: document.querySelector("#betaMessage"),
@@ -270,7 +271,8 @@ function setActiveTab(tabId) {
     requests: elements.requestsPanel,
     shop: elements.shopPanel,
     beta: elements.betaPanel,
-    backup: elements.backupPanel
+    backup: elements.backupPanel,
+    module: elements.modulePanel
   };
   elements.tabs.forEach(function (tab) {
     const selected = tab.dataset.adminTab === tabId;
