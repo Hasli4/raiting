@@ -83,6 +83,9 @@ const elements = {
   requestsPanel: document.querySelector("#requestsPanel"),
   shopPanel: document.querySelector("#shopPanel"),
   betaPanel: document.querySelector("#betaPanel"),
+  backupPanel: document.querySelector("#backupPanel"),
+  backupMessage: document.querySelector("#backupMessage"),
+  createStudentBackup: document.querySelector("#createStudentBackup"),
   betaMessage: document.querySelector("#betaMessage"),
   betaFeatureList: document.querySelector("#betaFeatureList"),
   requestCount: document.querySelector("#requestCount"),
@@ -266,7 +269,8 @@ function setActiveTab(tabId) {
     heroes: elements.heroesPanel,
     requests: elements.requestsPanel,
     shop: elements.shopPanel,
-    beta: elements.betaPanel
+    beta: elements.betaPanel,
+    backup: elements.backupPanel
   };
   elements.tabs.forEach(function (tab) {
     const selected = tab.dataset.adminTab === tabId;
@@ -953,6 +957,74 @@ async function confirmCustomPlacement(event) {
   await loadShopItems();
 }
 
+function bytesToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return btoa(binary);
+}
+
+async function buildStudentBackup() {
+  const result = await state.client.rpc("admin_export_student_backup");
+  if (result.error) throw new Error(result.error.message);
+  let backup = Array.isArray(result.data) ? result.data[0] : result.data;
+  if (typeof backup === "string") backup = JSON.parse(backup);
+  if (!backup || typeof backup !== "object") throw new Error("База вернула пустой снимок.");
+
+  const fileList = Array.isArray(backup.storage_files) ? backup.storage_files : [];
+  const assets = [];
+  for (let index = 0; index < fileList.length; index += 1) {
+    const file = fileList[index];
+    setMessage(elements.backupMessage, "Добавляю изображения: " + (index + 1) + " из " + fileList.length + "…", true);
+    const download = await state.client.storage.from(file.bucket).download(file.path);
+    if (download.error || !download.data) {
+      throw new Error("Не удалось включить файл " + file.path + ": " + (download.error?.message || "файл не найден"));
+    }
+    assets.push({
+      bucket: file.bucket,
+      path: file.path,
+      content_type: download.data.type || "application/octet-stream",
+      size_bytes: download.data.size,
+      base64: bytesToBase64(await download.data.arrayBuffer())
+    });
+  }
+
+  backup.assets = assets;
+  backup.backup_completed_at = new Date().toISOString();
+  return backup;
+}
+
+async function createStudentBackup() {
+  if (!state.isAdmin) return;
+  const button = elements.createStudentBackup;
+  button.disabled = true;
+  setMessage(elements.backupMessage, "Собираю копию данных и изображений…", true);
+  try {
+    const backup = await buildStudentBackup();
+    const content = JSON.stringify(backup, null, 2);
+    const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "les-otkrytiy-student-backup-" + timestamp + ".json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    const studentCount = Array.isArray(backup.students) ? backup.students.length : 0;
+    setMessage(elements.backupMessage, "Резервная копия скачана: " + studentCount + " учеников, " + backup.assets.length + " изображений.", true);
+  } catch (error) {
+    console.error("Не удалось создать резервную копию учеников:", error);
+    setMessage(elements.backupMessage, "Не удалось создать копию: " + (error.message || "неизвестная ошибка") + " Отправьте это сообщение преподавателю.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function checkAdmin() {
   const session = await state.client.auth.getSession();
   if (!session.data.session) {
@@ -1122,6 +1194,7 @@ function wireEvents() {
   });
   elements.showClosedPurchases.addEventListener("change", loadPurchases);
   elements.refreshPurchases.addEventListener("click", loadPurchases);
+  elements.createStudentBackup.addEventListener("click", createStudentBackup);
   elements.purchaseList.addEventListener("click", function (event) {
     const button = event.target.closest("[data-review-purchase]");
     const row = event.target.closest("[data-purchase-id]");

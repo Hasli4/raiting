@@ -8,7 +8,7 @@
     <link rel="icon" href="favicon.svg?v=forest-v1" type="image/svg+xml" />
     <title>Панель учителя · Лес открытий</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="admin.css?v=shop-image-upload-v1-20261216" />
+    <link rel="stylesheet" href="admin.css?v=student-backup-v1" />
   </head>
   <body class="admin-page">
     <header class="admin-header">
@@ -49,6 +49,7 @@
           <button class="admin-tab" id="tabRequests" data-admin-tab="requests" type="button" role="tab" aria-selected="false">Заявки <span id="requestCount" hidden></span></button>
           <button class="admin-tab" id="tabShop" data-admin-tab="shop" type="button" role="tab" aria-selected="false">Магазин</button>
           <button class="admin-tab" id="tabBeta" data-admin-tab="beta" type="button" role="tab" aria-selected="false">Бета-доступ</button>
+          <button class="admin-tab" id="tabBackup" data-admin-tab="backup" type="button" role="tab" aria-selected="false">Резервная копия</button>
         </div>
 
         <div class="admin-tab-panel" id="heroesPanel" role="tabpanel" aria-labelledby="tabHeroes">
@@ -237,6 +238,20 @@
           </div>
         </section>
 
+        <section class="admin-tab-panel" id="backupPanel" role="tabpanel" aria-labelledby="tabBackup" hidden>
+          <div class="dashboard-card">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">Перед переходом к новому модулю</p>
+                <h2>Резервная копия учеников</h2>
+              </div>
+            </div>
+            <p class="backup-panel__copy">Скачайте JSON-копию данных учеников: герои, очки и листья, аксессуары, покупки, комнаты и расстановка предметов. Копия также включает привязанные адреса почты и загруженные изображения. Пароли и токены доступа не сохраняются.</p>
+            <p class="form-message" id="backupMessage" role="status" aria-live="polite"></p>
+            <button class="button button--primary" id="createStudentBackup" type="button">Скачать резервную копию</button>
+          </div>
+        </section>
+
         <section class="admin-tab-panel" id="betaPanel" role="tabpanel" aria-labelledby="tabBeta" hidden>
           <div class="dashboard-card">
             <div class="card-heading">
@@ -280,7 +295,7 @@
     </dialog>
 
     <script src="app.config.js"></script>
-    <script type="module" src="js/admin.js?v=shop-image-upload-v1-20261216"></script>
+    <script type="module" src="js/admin.js?v=student-backup-v1"></script>
   </body>
 </html>
 

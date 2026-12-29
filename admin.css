@@ -76,6 +76,7 @@
 .admin-tab span[hidden] { display: none; }
 .admin-tab-panel { display: grid; gap: 24px; }
 .beta-panel__copy { max-width: 650px; margin: 14px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.55; }
+.backup-panel__copy { max-width: 760px; margin: 14px 0 20px; color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.65; }
 .beta-feature-list { display: grid; gap: 14px; margin-top: 19px; }
 .beta-feature { padding: 18px; border: 1px solid #d3e1cd; border-radius: 17px; background: #f8fcf5; }
 .beta-feature__heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
