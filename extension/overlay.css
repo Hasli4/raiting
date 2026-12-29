@@ -278,3 +278,13 @@
   .cw-hero, .cw-hero__motion, .cw-hero__animal, .cw-hero__plus, .cw-timer { animation: none !important; transition-duration: .01ms !important; }
 }
 
+
+.hero-level-aura { transform-origin: 45px 56px; animation: hero-level-breathe 3s ease-in-out infinite alternate; }
+.hero-level-spark { animation: hero-level-shimmer 2.4s ease-in-out infinite alternate; }
+@keyframes hero-level-breathe { from { opacity: .65; } to { opacity: 1; } }
+@keyframes hero-level-shimmer { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hero-level-aura, .hero-level-spark { animation: none; } }
+
+.cw-hero[data-level="5"] .cw-hero__animal { filter: drop-shadow(-8px 4px 5px #80baffaa); }
+.cw-hero[data-level="6"] .cw-hero__animal { filter: drop-shadow(0 0 7px #bb91ff90); }
+.cw-hero[data-level="7"] .cw-hero__animal { filter: drop-shadow(0 0 9px #ffd15b99); }

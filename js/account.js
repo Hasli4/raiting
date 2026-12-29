@@ -1,3 +1,4 @@
+import "./hero-levels.js?v=1";
 const AVATARS = [
   { id: "fox", label: "Лиса" },
   { id: "owl", label: "Сова" },
@@ -14,13 +15,7 @@ const COLORS = [
   { id: "coral", label: "Коралловый", primary: "#e97c70", accent: "#ffe0cb", dark: "#a64443" }
 ];
 
-const LEVELS = [
-  { min: 0, max: 4, title: "Путешественник" },
-  { min: 5, max: 14, title: "Исследователь" },
-  { min: 15, max: 29, title: "Знаток" },
-  { min: 30, max: 49, title: "Мастер" },
-  { min: 50, max: Infinity, title: "Легенда" }
-];
+const LEVELS = HeroLevels.levels;
 
 const SHOP_CATEGORIES = [
   { id: "pet_accessory", itemCategories: ["pet_accessory"], title: "Аксессуары героя", tabTitle: "Персонаж", subtitle: "Украшения и будущие предметы для питомца", icon: "✿", fallback: "🎀" },
@@ -373,27 +368,28 @@ function crownSvg(levelTitle, crownScale, crownPosition) {
     const anchor = position === "side" ? "translate(72 44) scale(" + (scale * 0.82) + ") translate(-45 -31)" : "translate(45 23) scale(" + scale + ") translate(-45 -31)";
     return '<g transform="' + anchor + '"><path d="M28 24 l7 7 10-13 10 13 7-7 3 17H25z" fill="#ffd15b" stroke="#a66a23" stroke-width="2"/></g>';
   }
+  if (levelTitle === "Знаток") return '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#fff2a7" stroke-width="4" stroke-linecap="round"/>';
   if (levelTitle === "Мастер") return '<path d="M31 25 Q45 14 59 25" fill="none" stroke="#ffe16c" stroke-width="4" stroke-linecap="round"/>';
   return "";
 }
 
 function animalSvg(student) {
+  return HeroLevels.decorate(rawAnimalSvg(student), Number(student.score));
+}
+
+function rawAnimalSvg(student) {
   const color = COLORS.find(function (item) { return item.id === student.color; }) || COLORS[0];
   const level = getLevel(Number(student.score));
   const body = color.primary;
   const accent = color.accent;
   const dark = color.dark;
-  const face = level.title === "Легенда"
-    ? '<path d="M35 54 Q45 65 55 54" stroke="#17332b" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M28 39 l5 -5 l5 5 M52 39 l5 -5 l5 5" stroke="#17332b" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
-    : level.title === "Мастер"
-      ? '<path d="M25 39 h17 v8 H25z M48 39 h17 v8 H48z M42 43 h6" stroke="#17332b" stroke-width="2.6" fill="#fff7d0" stroke-linejoin="round"/><path d="M37 56 Q45 61 53 56" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>'
-      : '<circle cx="34" cy="42" r="3" fill="#17332b"/><circle cx="56" cy="42" r="3" fill="#17332b"/><path d="M38 54 Q45 61 52 54" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>';
+  const face = HeroLevels.face(level.mood);
   const crown = crownSvg(level.title, student.crown_scale, student.crown_position);
   const accessories = equippedAccessorySvg(student);
   const open = '<svg viewBox="0 0 90 100" role="img" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
 
   if (student.avatar_id === "owl") {
-    return open + '<ellipse cx="45" cy="61" rx="29" ry="33" fill="' + body + '"/><path d="M21 37 l8-22 13 14 3-14 14-1 9 23" fill="' + dark + '"/><circle cx="34" cy="43" r="13" fill="' + accent + '"/><circle cx="56" cy="43" r="13" fill="' + accent + '"/><circle cx="34" cy="43" r="4.5" fill="#17332b"/><circle cx="56" cy="43" r="4.5" fill="#17332b"/><path d="M40 50 l5 8 5-8z" fill="#f4b554"/><path d="M22 62 Q10 76 24 80 M68 62 Q80 76 66 80" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
+    return open + '<ellipse cx="45" cy="61" rx="29" ry="33" fill="' + body + '"/><path d="M21 37 l8-22 13 14 3-14 14-1 9 23" fill="' + dark + '"/><circle cx="34" cy="43" r="13" fill="' + accent + '"/><circle cx="56" cy="43" r="13" fill="' + accent + '"/>' + HeroLevels.eyes(level.mood, 34, 56, 43, "#17332b", 4.5) + '<path d="M40 50 l5 8 5-8z" fill="#f4b554"/><path d="M22 62 Q10 76 24 80 M68 62 Q80 76 66 80" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
   if (student.avatar_id === "capybara") {
     return open + '<ellipse cx="45" cy="65" rx="33" ry="25" fill="' + body + '"/><circle cx="31" cy="43" r="7" fill="' + dark + '"/><circle cx="59" cy="43" r="7" fill="' + dark + '"/><ellipse cx="45" cy="48" rx="25" ry="23" fill="' + body + '"/><ellipse cx="45" cy="54" rx="13" ry="9" fill="' + accent + '"/>' + face + '<path d="M24 80 v7 M65 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + accessories + '</svg>';
@@ -402,7 +398,7 @@ function animalSvg(student) {
     return open + '<path d="M19 46 l2-31 19 14 11-14 18 28v36H20z" fill="' + body + '"/><path d="M24 23 l3 15 9-8 M62 23 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="55" rx="24" ry="20" fill="' + body + '"/>' + face + '<path d="M22 54 h14 M54 54 h14 M21 60 h14 M55 60 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/><path d="M28 75 Q17 86 8 80" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
   if (student.avatar_id === "panda") {
-    return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="61" rx="31" ry="32" fill="' + body + '"/><ellipse cx="45" cy="48" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="42" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="42" rx="9" ry="11" fill="#273d39"/><circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/><ellipse cx="45" cy="52" rx="5" ry="3" fill="#273d39"/><path d="M38 58 Q45 64 52 58" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 65 Q8 72 17 82 M72 65 Q82 72 73 82" stroke="#273d39" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
+    return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="61" rx="31" ry="32" fill="' + body + '"/><ellipse cx="45" cy="48" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="42" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="42" rx="9" ry="11" fill="#273d39"/>' + HeroLevels.eyes(level.mood, 34, 56, 43, "#fff", 2.5) + '<ellipse cx="45" cy="52" rx="5" ry="3" fill="#273d39"/><path d="M38 58 Q45 64 52 58" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 65 Q8 72 17 82 M72 65 Q82 72 73 82" stroke="#273d39" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
   return open + '<path d="M24 46 l5-31 16 16 16-16 5 31v33H24z" fill="' + body + '"/><path d="M31 25 l3 15 9-8 M59 25 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="57" rx="24" ry="22" fill="' + body + '"/>' + face + '<ellipse cx="45" cy="51" rx="4" ry="3" fill="' + dark + '"/><path d="M25 64 Q8 70 10 88 Q22 91 28 78" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/><path d="M29 79 v8 M61 79 v8" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + accessories + '</svg>';
 }
@@ -506,9 +502,9 @@ function renderStudent() {
   elements.studentScore.textContent = String(score);
   elements.progressPercent.textContent = progress + "%";
   elements.progressBar.style.width = progress + "%";
-  elements.progressText.textContent = nextLevel ? "До «" + nextLevel.title + "»" : "Максимальный уровень";
+  elements.progressText.textContent = nextLevel ? level.title + " · " + (score - level.min) + " / " + (nextScore - level.min) : "Легенда · максимальный уровень";
   elements.nextLevelText.textContent = nextLevel
-    ? "До следующей ступени — " + remaining + " " + scoreWord(remaining) + " опыта."
+    ? "До уровня «" + nextLevel.title + "» — " + remaining + " " + scoreWord(remaining) + " опыта."
     : "Максимальный уровень уже открыт — легенда леса!";
   elements.walletBalance.textContent = String(Number(student.wallet_balance || 0));
   elements.crownPosition.value = normalizeCrownPosition(state.selectedCrownPosition);
@@ -1735,7 +1731,9 @@ async function connect() {
           // An accessory action also updates students. Merge that fresh record
           // first instead of racing a second student_me request against inventory
           // loading; otherwise an old form snapshot could briefly return to fox.
+          const previousScore = Number(state.student.score);
           state.student = { ...state.student, ...payload.new };
+          HeroLevels.announce(previousScore, Number(state.student.score));
           if (!state.roomEditing && payload.new.room_layout && typeof payload.new.room_layout === "object") {
             state.roomLayout = normalizeRoomLayout(payload.new.room_layout);
           }

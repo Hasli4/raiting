@@ -1,3 +1,4 @@
+import "./hero-levels.js?v=1";
 const AVATARS = [
   { id: "fox", label: "Лиса" },
   { id: "owl", label: "Сова" },
@@ -14,13 +15,7 @@ const COLORS = [
   { id: "coral", label: "Коралловый", primary: "#e97c70", accent: "#ffe0cb", dark: "#a64443" }
 ];
 
-const LEVELS = [
-  { min: 0, max: 4, title: "Путешественник", mood: "curious", soft: "#e6f2dc" },
-  { min: 5, max: 14, title: "Исследователь", mood: "happy", soft: "#dceef0" },
-  { min: 15, max: 29, title: "Знаток", mood: "proud", soft: "#f8ebc8" },
-  { min: 30, max: 49, title: "Мастер", mood: "cool", soft: "#efe1f3" },
-  { min: 50, max: Infinity, title: "Легенда", mood: "legend", soft: "#f9d9c6" }
-];
+const LEVELS = HeroLevels.levels;
 
 const DEMO_STUDENTS = [
   { id: "demo-1", display_name: "Аня К.", avatar_id: "fox", color: "coral", score: 38, updated_at: "2026-11-18T08:00:00Z" },
@@ -109,21 +104,7 @@ function countsTowardClassDiscoveries(student) {
   return !technicalNames.has(name);
 }
 
-function emotionSvg(mood) {
-  if (mood === "legend") {
-    return '<path d="M34 53 Q45 64 56 53" stroke="#17332b" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M28 39 l5 -5 l5 5 M52 39 l5 -5 l5 5" stroke="#17332b" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
-  }
-  if (mood === "cool") {
-    return '<path d="M25 39 h17 v8 H25z M48 39 h17 v8 H48z M42 43 h6" stroke="#17332b" stroke-width="2.6" fill="#fff7d0" stroke-linejoin="round"/><path d="M37 56 Q45 61 53 56" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>';
-  }
-  if (mood === "proud") {
-    return '<circle cx="34" cy="42" r="3" fill="#17332b"/><circle cx="56" cy="42" r="3" fill="#17332b"/><path d="M37 53 Q45 61 54 52" stroke="#17332b" stroke-width="3.5" fill="none" stroke-linecap="round"/>';
-  }
-  if (mood === "happy") {
-    return '<path d="M29 42 q5 5 10 0 M51 42 q5 5 10 0" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M37 52 Q45 64 54 52" stroke="#17332b" stroke-width="3.5" fill="none" stroke-linecap="round"/>';
-  }
-  return '<circle cx="34" cy="42" r="3" fill="#17332b"/><circle cx="56" cy="42" r="3" fill="#17332b"/><path d="M39 54 Q45 57 51 54" stroke="#17332b" stroke-width="3" fill="none" stroke-linecap="round"/>';
-}
+function emotionSvg(mood) { return HeroLevels.face(mood); }
 
 function normalizeCrownScale(value) {
   const numeric = Number(value);
@@ -218,6 +199,10 @@ function equippedAccessorySvg(student) {
 }
 
 function animalSvg(student, compact) {
+  return HeroLevels.decorate(rawAnimalSvg(student, compact), Number(student.score));
+}
+
+function rawAnimalSvg(student, compact) {
   const color = lookupColor(student.color);
   const level = getLevel(Number(student.score));
   const face = emotionSvg(level.mood);
@@ -234,7 +219,7 @@ function animalSvg(student, compact) {
       '<ellipse cx="45" cy="61" rx="29" ry="33" fill="' + body + '"/>' +
       '<path d="M21 37 l8-22 13 14 3-14 14-1 9 23" fill="' + dark + '"/>' +
       '<circle cx="34" cy="43" r="13" fill="' + accent + '"/><circle cx="56" cy="43" r="13" fill="' + accent + '"/>' +
-      '<circle cx="34" cy="43" r="4.5" fill="#17332b"/><circle cx="56" cy="43" r="4.5" fill="#17332b"/>' +
+      '' + HeroLevels.eyes(level.mood, 34, 56, 43, "#17332b", 4.5) + '' +
       '<path d="M40 50 l5 8 5-8z" fill="#f4b554"/>' +
       '<path d="M22 62 Q10 76 24 80 M68 62 Q80 76 66 80" stroke="' + dark + '" stroke-width="7" fill="none" stroke-linecap="round"/>' +
       '<path d="M35 76 Q45 82 55 76" stroke="' + dark + '" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
@@ -270,7 +255,7 @@ function animalSvg(student, compact) {
       '<ellipse cx="45" cy="61" rx="31" ry="32" fill="' + body + '"/>' +
       '<ellipse cx="45" cy="48" rx="25" ry="24" fill="#fffdf2"/>' +
       '<ellipse cx="32" cy="42" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="42" rx="9" ry="11" fill="#273d39"/>' +
-      '<circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/>' +
+      '' + HeroLevels.eyes(level.mood, 34, 56, 43, "#fff", 2.5) + '' +
       '<ellipse cx="45" cy="52" rx="5" ry="3" fill="#273d39"/>' +
       '<path d="M38 58 Q45 64 52 58" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/>' +
       '<path d="M18 65 Q8 72 17 82 M72 65 Q82 72 73 82" stroke="#273d39" stroke-width="10" fill="none" stroke-linecap="round"/>' +
@@ -340,7 +325,7 @@ function buildSlots(count) {
 function getCreatureScale(score) {
   // Рост заметен после каждого балла и постепенно замедляется, чтобы
   // даже герой со 100 баллами не перекрывал весь лес.
-  return Math.min(1.92, 0.94 + Math.sqrt(Math.max(0, Number(score))) * 0.13);
+  return HeroLevels.scale(score, false);
 }
 
 function getCreatureSize(count) {
@@ -535,7 +520,7 @@ function renderWorld() {
     return '<button class="creature' + selected + '" type="button" data-student-id="' + student.id + '" ' +
       'aria-label="' + description + '" style="left:' + motion.x + '%;top:' + motion.y + '%;--scale:' + size +
       ';--size:' + baseSize + 'px;--move-duration:' + motion.duration + 'ms;--behavior-duration:' + motion.behavior.duration + 's;--effect-duration:' + motion.effect.duration + 's">' +
-      '<span class="creature__motion creature__motion--' + motion.behavior.id + '"><span class="creature__body creature__effect--' + motion.effect.id + '">' + animalSvg(student) + '</span></span>' +
+      '<span class="creature__motion creature__motion--' + motion.behavior.id + ' creature__motion--level-' + HeroLevels.index(student.score) + '"><span class="creature__body creature__effect--' + motion.effect.id + '">' + animalSvg(student) + '</span></span>' +
       '<span class="creature__label">' + label + '</span></button>';
   }).join("");
 }
@@ -679,7 +664,7 @@ function showHero(studentId) {
   const end = nextLevel ? nextLevel.min : level.min + 1;
   const progress = nextLevel ? Math.min(100, Math.round(((student.score - start) / (end - start)) * 100)) : 100;
   const remaining = nextLevel ? Math.max(0, nextLevel.min - student.score) : 0;
-  const nextText = nextLevel ? "До уровня «" + nextLevel.title + "» — " + remaining + " " + scoreWord(remaining) : "Максимальный уровень открыт";
+  const nextText = nextLevel ? (student.score - start) + " / " + (nextLevel.min - start) + " до «" + nextLevel.title + "»" : "Максимальный уровень открыт";
   const rankedStudents = state.students.filter(countsTowardClassDiscoveries).sort(function (a, b) {
     return b.score - a.score;
   });
@@ -713,8 +698,21 @@ async function loadStudents() {
     elements.connectionStatus.textContent = "Не удалось обновить мир";
     return;
   }
+  const previous = new Map(state.students.map(function (student) { return [student.id, Number(student.score)]; }));
   state.students = result.data || [];
   renderAll();
+  const raised = state.students.find(function (student) {
+    return previous.has(student.id) && HeroLevels.index(student.score) > HeroLevels.index(previous.get(student.id));
+  });
+  if (raised) {
+    HeroLevels.announce(previous.get(raised.id), raised.score);
+    const button = Array.from(elements.animals.querySelectorAll("[data-student-id]"))
+      .find(function (item) { return item.dataset.studentId === raised.id; });
+    if (button) {
+      button.classList.add("is-level-up");
+      window.setTimeout(function () { button.classList.remove("is-level-up"); }, 2400);
+    }
+  }
 }
 
 async function connectBackend() {
@@ -794,4 +792,3 @@ async function start() {
 }
 
 start();
-

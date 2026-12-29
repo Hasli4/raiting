@@ -84,7 +84,7 @@ async function showOverlay(tabId) {
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tabId },
-      files: ["overlay.js"]
+      files: ["hero-levels.js", "overlay.js"]
     });
     await chrome.tabs.sendMessage(tabId, { type: "show-overlay" });
     return { ok: true };

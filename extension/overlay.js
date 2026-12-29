@@ -12,13 +12,7 @@
     coral: { primary: "#e97c70", accent: "#ffe0cb", dark: "#a64443" }
   };
 
-  const LEVELS = [
-    { min: 0, name: "Путешественник" },
-    { min: 5, name: "Исследователь" },
-    { min: 15, name: "Знаток" },
-    { min: 30, name: "Мастер" },
-    { min: 50, name: "Легенда" }
-  ];
+  const LEVELS = HeroLevels.levels;
 
   const HERO_SIZES = {
     small: 0.72,
@@ -364,17 +358,8 @@
       .replaceAll("'", "&#039;");
   }
 
-  function levelIndex(score) {
-    let result = 0;
-    LEVELS.forEach(function (level, index) {
-      if (Number(score) >= level.min) result = index;
-    });
-    return result;
-  }
-
-  function getScale(score) {
-    return Math.min(1.38, 0.74 + Math.sqrt(Math.max(0, Number(score))) * 0.09);
-  }
+  function levelIndex(score) { return HeroLevels.index(score); }
+  function getScale(score) { return HeroLevels.scale(score, true); }
 
   function normalizeCrownScale(value) {
     const numeric = Number(value);
@@ -386,7 +371,7 @@
   }
 
   function crownSvg(score, crownScale, crownPosition) {
-    if (Number(score) < 50) return "";
+    if (HeroLevels.get(score).mood !== "legend") return "";
     const position = normalizeCrownPosition(crownPosition);
     if (position === "hidden") return "";
     const scale = normalizeCrownScale(crownScale);
@@ -452,12 +437,16 @@
   }
 
   function animalSvg(hero) {
+    return HeroLevels.decorate(rawAnimalSvg(hero), Number(hero.score));
+  }
+
+  function rawAnimalSvg(hero) {
     const color = COLORS[hero.color] || COLORS.amber;
     const body = color.primary;
     const accent = color.accent;
     const dark = color.dark;
     const open = '<svg viewBox="0 0 90 100" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">';
-    const face = '<circle cx="34" cy="44" r="3" fill="#17332b"/><circle cx="56" cy="44" r="3" fill="#17332b"/><path d="M38 55 Q45 61 52 55" stroke="#17332b" stroke-width="3.2" fill="none" stroke-linecap="round"/>';
+    const face = HeroLevels.face(HeroLevels.get(hero.score).mood);
     const accessories = equippedAccessorySvg(hero);
     const crown = crownSvg(hero.score, hero.crown_scale, hero.crown_position);
 
@@ -471,7 +460,7 @@
       return open + '<path d="M19 47 l2-31 19 14 11-14 18 28v36H20z" fill="' + body + '"/><path d="M24 24 l3 15 9-8 M62 24 l-3 15-9-8" fill="' + accent + '"/><ellipse cx="45" cy="56" rx="24" ry="20" fill="' + body + '"/>' + face + '<path d="M22 55 h14 M54 55 h14 M21 61 h14 M55 61 h14" stroke="' + dark + '" stroke-width="2.3" stroke-linecap="round"/><path d="M28 76 Q17 87 8 81" stroke="' + body + '" stroke-width="10" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
     }
     if (hero.avatar_id === "panda") {
-      return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="62" rx="31" ry="31" fill="' + body + '"/><ellipse cx="45" cy="49" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="43" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="43" rx="9" ry="11" fill="#273d39"/><circle cx="34" cy="43" r="2.5" fill="#fff"/><circle cx="56" cy="43" r="2.5" fill="#fff"/><ellipse cx="45" cy="53" rx="5" ry="3" fill="#273d39"/><path d="M38 59 Q45 65 52 59" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
+      return open + '<circle cx="26" cy="31" r="12" fill="#273d39"/><circle cx="64" cy="31" r="12" fill="#273d39"/><ellipse cx="45" cy="62" rx="31" ry="31" fill="' + body + '"/><ellipse cx="45" cy="49" rx="25" ry="24" fill="#fffdf2"/><ellipse cx="32" cy="43" rx="9" ry="11" fill="#273d39"/><ellipse cx="58" cy="43" rx="9" ry="11" fill="#273d39"/>' + HeroLevels.eyes(HeroLevels.get(hero.score).mood, 34, 56, 43, "#fff", 2.5) + '<ellipse cx="45" cy="53" rx="5" ry="3" fill="#273d39"/><path d="M38 59 Q45 65 52 59" stroke="#273d39" stroke-width="3" fill="none" stroke-linecap="round"/>' + crown + accessories + '</svg>';
     }
     return open + '<path d="M24 47 l5-31 16 16 16-16 5 31v33H24z" fill="' + body + '"/><path d="M31 26 l3 14 8-8 M59 26 l-3 14-8-8" fill="' + accent + '"/><ellipse cx="45" cy="58" rx="24" ry="22" fill="' + body + '"/>' + face + '<ellipse cx="45" cy="52" rx="4" ry="3" fill="' + dark + '"/><path d="M25 65 Q8 71 10 89 Q22 92 28 79" fill="' + accent + '" stroke="' + dark + '" stroke-width="3"/><path d="M29 80 v7 M61 80 v7" stroke="' + dark + '" stroke-width="7" stroke-linecap="round"/>' + crown + accessories + '</svg>';
   }
@@ -535,6 +524,7 @@
     animal.innerHTML = animalSvg(hero);
     label.innerHTML = escapeHtml(hero.display_name) + '<span class="cw-hero__points">· ' + hero.score + "</span>";
     element.style.setProperty("--hero-scale", getScale(hero.score));
+    element.dataset.level = String(levelIndex(hero.score));
   }
 
   function placeHeroes(heroes, isMoving) {
@@ -551,13 +541,16 @@
     });
   }
 
-  function celebrate(element, delta, isLevelUp) {
+  function celebrate(element, delta, isLevelUp, score) {
     const plus = document.createElement("span");
     plus.className = "cw-hero__plus";
     plus.textContent = "+" + delta;
     element.appendChild(plus);
     element.classList.add("is-celebrating");
-    if (isLevelUp) element.classList.add("is-level-up");
+    if (isLevelUp) {
+      element.classList.add("is-level-up");
+      plus.textContent = "+" + delta + " · " + HeroLevels.get(score).title;
+    }
     window.setTimeout(function () {
       plus.remove();
       element.classList.remove("is-celebrating", "is-level-up");
@@ -580,7 +573,7 @@
       const element = state.heroes.get(hero.id) || createHeroElement(hero);
       updateHeroElement(element, hero);
       if (!state.firstLoad && Number.isFinite(oldScore) && hero.score > oldScore) {
-        celebrate(element, hero.score - oldScore, levelIndex(hero.score) > levelIndex(oldScore));
+        celebrate(element, hero.score - oldScore, levelIndex(hero.score) > levelIndex(oldScore), hero.score);
       }
       state.scores.set(hero.id, hero.score);
     });
