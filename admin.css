@@ -190,6 +190,13 @@
 .admin-person__animal { width: 48px; height: 48px; }
 .admin-person input, .admin-person select { min-height: 37px; padding: 0 8px; font-size: 12px; }
 .admin-person__score { width: 100%; text-align: center; }
+.roster-wallet-note { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.admin-list__head, .admin-person { grid-template-columns: 55px minmax(110px, 1.3fr) minmax(78px, .75fr) minmax(78px, .75fr) 65px 76px minmax(76px, .72fr) minmax(118px, auto); gap: 8px; }
+.admin-person__wallet { color: #38764c; font-size: 13px; font-weight: 900; white-space: nowrap; }
+.admin-person__leaf-action { display: flex; align-items: center; gap: 3px; }
+.admin-person__leaf-action input { width: 52px; min-height: 34px; padding: 0 3px; text-align: center; }
+.admin-person__leaf-action button { font-size: 12px; }
+.admin-person__actions { flex-wrap: wrap; }
 .admin-person__account { color: var(--muted); font-size: 10px; font-weight: 900; line-height: 1.25; }
 .admin-activity-refresh { min-height: 39px; padding-inline: 10px; white-space: nowrap; }
 .admin-person__actions { display: flex; justify-content: flex-end; gap: 5px; }
@@ -210,6 +217,7 @@
   .admin-person__animal { grid-row: span 2; }
   .admin-person__name { grid-column: 2 / -1; }
   .admin-person__score { grid-column: 2; }
+  .admin-person__wallet { grid-column: 2; }
   .admin-person__account { grid-column: 3; }
   .admin-person__actions { grid-column: 2 / -1; justify-content: flex-start; }
   .shop-editor__grid { grid-template-columns: 1fr 1fr; }

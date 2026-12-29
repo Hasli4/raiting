@@ -8,8 +8,8 @@
     <link rel="icon" href="favicon.svg?v=forest-v1" type="image/svg+xml" />
     <title>Панель учителя · Лес открытий</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="admin.css?v=module-ceremony-v1" />
-    <link rel="stylesheet" href="module-ceremony.css?v=2" />
+    <link rel="stylesheet" href="admin.css?v=teacher-wallets-v2" />
+    <link rel="stylesheet" href="module-ceremony.css?v=4" />
   </head>
   <body class="admin-page">
     <header class="admin-header">
@@ -97,6 +97,8 @@
               </label>
             </div>
           </div>
+          <p class="roster-wallet-note">Опыт определяет уровень героя, листья расходуются в магазине. Введите сумму и нажмите «+», чтобы начислить столько же опыта и листьев. Кнопка «−» уменьшает только опыт.</p>
+          <p class="form-message" id="walletMessage" role="status" aria-live="polite"></p>
           <div class="admin-list" id="adminRoster" aria-live="polite"></div>
         </section>
         </div>
@@ -250,6 +252,27 @@
               <span class="module-launch__star" aria-hidden="true">✦</span>
             </button>
           </div>
+          <div class="dashboard-card module-transition">
+            <div class="card-heading"><div><p class="eyebrow">Переход между модулями</p><h2>Подготовка сброса опыта</h2></div></div>
+            <p class="module-transition__copy">Праздничная кнопка показывает эффекты. Для перехода сначала проверьте предварительный просмотр, затем подтвердите сброс отдельно. Листья, покупки, комнаты и внешний вид сохраняются. Герои «Главный» и «Савва З.» исключены как тестовые. Уровень и связанные с опытом эффекты начнутся заново.</p>
+            <label>Модуль для запуска
+              <select id="targetModule">
+                <option value="2">Модуль 2</option>
+                <option value="3">Модуль 3</option>
+                <option value="4">Модуль 4</option>
+              </select>
+            </label>
+            <button class="button button--quiet" id="previewModuleTransition" type="button">Проверить переход</button>
+            <p class="form-message" id="moduleTransitionMessage" role="status" aria-live="polite"></p>
+            <div id="moduleTransitionPreview" hidden>
+              <p id="moduleTransitionSummary"></p>
+              <details><summary>Кому сбросится опыт</summary><ul id="moduleTransitionStudents"></ul></details>
+              <label>Для подтверждения введите указанную фразу
+                <input id="moduleTransitionConfirmation" type="text" autocomplete="off" spellcheck="false" />
+              </label>
+              <button class="button button--primary" id="applyModuleTransition" type="button" disabled>Обнулить текущий опыт</button>
+            </div>
+          </div>
         </section>
 
         <section class="admin-tab-panel" id="backupPanel" role="tabpanel" aria-labelledby="tabBackup" hidden>
@@ -309,8 +332,8 @@
     </dialog>
 
     <script src="app.config.js"></script>
-    <script type="module" src="js/admin.js?v=module-ceremony-v1"></script>
-    <script src="js/module-ceremony.js?v=1"></script>
+    <script type="module" src="js/admin.js?v=teacher-wallets-v2"></script>
+    <script src="js/module-ceremony.js?v=2"></script>
   </body>
 </html>
 

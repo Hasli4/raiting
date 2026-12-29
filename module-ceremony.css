@@ -49,3 +49,10 @@
 .module-launch__button { border-color: #ffe3a0; background: linear-gradient(160deg, #376f55, #163d30 60%, #224f3a); box-shadow: 0 5px 0 #102b21, 0 0 0 5px rgba(255,220,133,.19), 0 0 35px rgba(255,199,92,.38), 0 16px 35px rgba(0,0,0,.25); }
 @keyframes launch-light { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
 @media (prefers-reduced-motion: reduce) { .module-launch__lights i { animation: none; } }
+
+.module-transition { margin-top: 20px; }
+.module-transition__copy { max-width: 760px; color: var(--muted); line-height: 1.6; font-weight: 700; }
+.module-transition .form-message { margin: 12px 0; }
+#moduleTransitionPreview:not([hidden]) { display: grid; gap: 12px; max-width: 560px; margin-top: 16px; }
+#moduleTransitionPreview p { margin: 0; font-weight: 800; }
+.module-transition button:disabled { opacity: .5; cursor: not-allowed; }

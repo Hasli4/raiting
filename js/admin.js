@@ -76,6 +76,7 @@ const elements = {
   studentMessage: document.querySelector("#studentMessage"),
   studentSearch: document.querySelector("#studentSearch"),
   adminRoster: document.querySelector("#adminRoster"),
+  walletMessage: document.querySelector("#walletMessage"),
   adminCount: document.querySelector("#adminCount"),
   refreshAccountActivity: document.querySelector("#refreshAccountActivity"),
   tabs: Array.from(document.querySelectorAll("[data-admin-tab]")),
@@ -85,6 +86,14 @@ const elements = {
   betaPanel: document.querySelector("#betaPanel"),
   backupPanel: document.querySelector("#backupPanel"),
   modulePanel: document.querySelector("#modulePanel"),
+  targetModule: document.querySelector("#targetModule"),
+  moduleTransitionStudents: document.querySelector("#moduleTransitionStudents"),
+  previewModuleTransition: document.querySelector("#previewModuleTransition"),
+  moduleTransitionMessage: document.querySelector("#moduleTransitionMessage"),
+  moduleTransitionPreview: document.querySelector("#moduleTransitionPreview"),
+  moduleTransitionSummary: document.querySelector("#moduleTransitionSummary"),
+  moduleTransitionConfirmation: document.querySelector("#moduleTransitionConfirmation"),
+  applyModuleTransition: document.querySelector("#applyModuleTransition"),
   backupMessage: document.querySelector("#backupMessage"),
   createStudentBackup: document.querySelector("#createStudentBackup"),
   betaMessage: document.querySelector("#betaMessage"),
@@ -144,9 +153,11 @@ const state = {
   isAdmin: false,
   search: "",
   activeTab: "heroes",
+  moduleTransition: null,
   shopItems: [],
   purchases: [],
   accountActivityByStudent: {},
+  walletsByStudent: {},
   featureRollouts: [],
   customPlacementPurchase: null,
   customPlacement: null,
@@ -644,7 +655,7 @@ function renderRoster() {
     return !query || student.display_name.toLocaleLowerCase("ru").includes(query);
   });
   elements.adminCount.textContent = query ? filtered.length + " из " + students.length : students.length + " " + scoreWord(students.length);
-  const head = '<div class="admin-list__head"><span>Герой</span><span>Имя</span><span>Животное</span><span>Цвет</span><span>Баллы</span><span>Вход</span><span>Действия</span></div>';
+  const head = '<div class="admin-list__head"><span>Герой</span><span>Имя</span><span>Животное</span><span>Цвет</span><span>Опыт</span><span>Листья</span><span>Вход</span><span>Действия</span></div>';
   const rows = filtered.map(function (student) {
     const label = escapeHtml(student.display_name);
     const activity = state.accountActivityByStudent[student.id];
@@ -659,10 +670,14 @@ function renderRoster() {
       '<select data-avatar aria-label="Животное героя ' + label + '">' + selectOptions(AVATARS, student.avatar_id) + '</select>' +
       '<select data-color aria-label="Цвет героя ' + label + '">' + selectOptions(COLORS, student.color) + '</select>' +
       '<input class="admin-person__score" data-score-value type="number" min="0" max="10000" value="' + Number(student.score) + '" inputmode="numeric" aria-label="Баллы героя ' + label + '" />' +
+      '<span class="admin-person__wallet" title="Листья, доступные для покупок">🍃 ' +
+      (Object.prototype.hasOwnProperty.call(state.walletsByStudent, student.id) ? Number(state.walletsByStudent[student.id]) : "—") + '</span>' +
       '<small class="admin-person__account" title="Последний успешный вход в личный кабинет">' + escapeHtml(accountStatus) + '</small>' +
       '<div class="admin-person__actions">' +
-      '<button class="admin-action admin-action--small admin-action--minus" data-change="-1" type="button" aria-label="Убрать балл">−</button>' +
-      '<button class="admin-action admin-action--small" data-change="1" type="button" aria-label="Добавить балл">+</button>' +
+      '<div class="admin-person__leaf-action"><input type="number" min="1" max="10000" value="1" data-award-amount inputmode="numeric" aria-label="Сколько баллов начислить герою ' + label + '" />' +
+      '<button class="admin-action admin-action--small" data-award-points type="button" aria-label="Начислить баллы герою ' + label + '" title="Начислить опыт и листья">+</button></div>' +
+      '<button class="admin-action admin-action--small admin-action--minus" data-change="-1" type="button" aria-label="Убрать 1 опыта, листья сохраняются">−</button>' +
+      '<button class="admin-action admin-action--small" data-change="1" type="button" aria-label="Добавить 1 опыта и 1 лист">+</button>' +
       '<button class="admin-action" data-save type="button">Сохранить</button>' +
       '<button class="admin-action admin-action--small admin-action--delete" data-delete type="button" aria-label="Удалить героя">×</button>' +
       "</div></article>";
@@ -680,6 +695,23 @@ async function loadStudents() {
     return;
   }
   state.students = result.data || [];
+  renderRoster();
+  await loadStudentWallets();
+}
+
+async function loadStudentWallets() {
+  if (!state.isAdmin) return;
+  const result = await state.client.rpc("admin_student_wallet_balances");
+  if (result.error) {
+    state.walletsByStudent = {};
+    setMessage(elements.walletMessage, "Не удалось загрузить листья: " + result.error.message + ". Проверьте установку SQL для перехода.");
+  } else {
+    state.walletsByStudent = (result.data || []).reduce(function (balances, item) {
+      balances[item.student_id] = Number(item.balance);
+      return balances;
+    }, {});
+    setMessage(elements.walletMessage, "");
+  }
   renderRoster();
 }
 
@@ -1027,6 +1059,81 @@ async function createStudentBackup() {
   }
 }
 
+function renderModuleTransitionPreview(preview) {
+  state.moduleTransition = preview && preview.available ? preview : null;
+  elements.moduleTransitionPreview.hidden = !state.moduleTransition;
+  elements.moduleTransitionConfirmation.value = "";
+  elements.applyModuleTransition.disabled = true;
+  if (!state.moduleTransition) return;
+  const phrase = "МОДУЛЬ " + preview.target_module;
+  elements.moduleTransitionSummary.textContent =
+    "Переход к модулю " + preview.target_module + ". Участников: " + preview.student_count +
+    ". С ненулевым опытом: " + preview.nonzero_count + ". Исключено тестовых героев: " + preview.excluded_count +
+    ". Для подтверждения введите «" + phrase + "».";
+  elements.moduleTransitionConfirmation.placeholder = phrase;
+  elements.moduleTransitionStudents.replaceChildren();
+  (preview.students || []).forEach(function (student) {
+    const item = document.createElement("li");
+    item.textContent = student.display_name + " · " + student.score + " опыта";
+    elements.moduleTransitionStudents.append(item);
+  });
+}
+
+async function previewModuleTransition() {
+  if (!state.isAdmin) return;
+  const target = Number(elements.targetModule.value);
+  renderModuleTransitionPreview(null);
+  elements.previewModuleTransition.disabled = true;
+  elements.targetModule.disabled = true;
+  setMessage(elements.moduleTransitionMessage, "Проверяю состояние базы…", true);
+  try {
+    const result = await state.client.rpc("admin_preview_module_transition", { p_target_module: target });
+    if (result.error) throw new Error(result.error.message);
+    const preview = result.data;
+    if (!preview || !preview.available) {
+      setMessage(elements.moduleTransitionMessage, preview?.reason || "Переход недоступен.");
+      return;
+    }
+    renderModuleTransitionPreview(preview);
+    setMessage(elements.moduleTransitionMessage, "Предварительный просмотр готов. Данные не изменены.", true);
+  } catch (error) {
+    setMessage(elements.moduleTransitionMessage, "Не удалось проверить переход: " + error.message);
+  } finally {
+    elements.previewModuleTransition.disabled = false;
+    elements.targetModule.disabled = false;
+  }
+}
+
+async function applyModuleTransition() {
+  const preview = state.moduleTransition;
+  if (!state.isAdmin || !preview) return;
+  const phrase = "МОДУЛЬ " + preview.target_module;
+  if (elements.moduleTransitionConfirmation.value.trim() !== phrase) return;
+  elements.applyModuleTransition.disabled = true;
+  elements.previewModuleTransition.disabled = true;
+  elements.targetModule.disabled = true;
+  elements.moduleTransitionConfirmation.disabled = true;
+  setMessage(elements.moduleTransitionMessage, "Выполняю переход. Не закрывайте страницу…", true);
+  try {
+    const result = await state.client.rpc("admin_apply_module_transition", {
+      p_target_module: preview.target_module,
+      p_fingerprint: preview.fingerprint,
+      p_confirmation: phrase
+    });
+    if (result.error) throw new Error(result.error.message);
+    renderModuleTransitionPreview(null);
+    setMessage(elements.moduleTransitionMessage, "Модуль " + preview.target_module + " начат. Сброшен только текущий опыт.", true);
+    await loadStudents();
+  } catch (error) {
+    renderModuleTransitionPreview(null);
+    setMessage(elements.moduleTransitionMessage, "Ответ о переходе не получен или переход отклонён. Проверьте этот же модуль повторным просмотром. " + error.message);
+  } finally {
+    elements.previewModuleTransition.disabled = false;
+    elements.targetModule.disabled = false;
+    elements.moduleTransitionConfirmation.disabled = false;
+  }
+}
+
 async function checkAdmin() {
   const session = await state.client.auth.getSession();
   if (!session.data.session) {
@@ -1064,6 +1171,30 @@ async function createStudent(event) {
   elements.studentForm.reset();
   setMessage(elements.studentMessage, "Герой поселился в лесу.", true);
   await loadStudents();
+}
+
+async function awardStudentPoints(row) {
+  const input = row.querySelector("[data-award-amount]");
+  const amount = Number(input.value);
+  if (!Number.isInteger(amount) || amount < 1 || amount > 10000) {
+    setMessage(elements.walletMessage, "Введите целое число баллов от 1 до 10 000.");
+    return;
+  }
+  const button = row.querySelector("[data-award-points]");
+  button.disabled = true;
+  try {
+    const result = await state.client.rpc("admin_award_student_points", {
+      p_student_id: row.dataset.studentId,
+      p_amount: amount
+    });
+    if (result.error) throw new Error(result.error.message);
+    await loadStudents();
+    setMessage(elements.walletMessage, "Баллы начислены. Опыт и листья обновлены.", true);
+  } catch (error) {
+    setMessage(elements.walletMessage, "Не удалось подтвердить начисление: " + error.message + ". Обновите список перед повтором.");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function changeScore(studentId, delta) {
@@ -1177,6 +1308,10 @@ function wireEvents() {
   elements.adminRoster.addEventListener("click", function (event) {
     const row = event.target.closest(".admin-person");
     if (!row) return;
+    if (event.target.closest("[data-award-points]")) {
+      awardStudentPoints(row);
+      return;
+    }
     const change = event.target.closest("[data-change]");
     if (change) {
       changeScore(row.dataset.studentId, Number(change.dataset.change));
@@ -1189,6 +1324,11 @@ function wireEvents() {
     if (event.target.closest("[data-delete]")) deleteStudent(row);
   });
   elements.adminRoster.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && event.target.matches("[data-award-amount]")) {
+      event.preventDefault();
+      awardStudentPoints(event.target.closest(".admin-person"));
+      return;
+    }
     if (event.key === "Enter" && event.target.matches("[data-score-value]")) {
       event.preventDefault();
       saveStudent(event.target.closest(".admin-person"));
@@ -1197,6 +1337,17 @@ function wireEvents() {
   elements.showClosedPurchases.addEventListener("change", loadPurchases);
   elements.refreshPurchases.addEventListener("click", loadPurchases);
   elements.createStudentBackup.addEventListener("click", createStudentBackup);
+  elements.previewModuleTransition.addEventListener("click", previewModuleTransition);
+  elements.targetModule.addEventListener("change", function () {
+    renderModuleTransitionPreview(null);
+    setMessage(elements.moduleTransitionMessage, "");
+  });
+  elements.moduleTransitionConfirmation.addEventListener("input", function () {
+    const preview = state.moduleTransition;
+    elements.applyModuleTransition.disabled = !preview ||
+      elements.moduleTransitionConfirmation.value.trim() !== "МОДУЛЬ " + preview.target_module;
+  });
+  elements.applyModuleTransition.addEventListener("click", applyModuleTransition);
   elements.purchaseList.addEventListener("click", function (event) {
     const button = event.target.closest("[data-review-purchase]");
     const row = event.target.closest("[data-purchase-id]");
