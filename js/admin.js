@@ -86,14 +86,12 @@ const elements = {
   betaPanel: document.querySelector("#betaPanel"),
   backupPanel: document.querySelector("#backupPanel"),
   modulePanel: document.querySelector("#modulePanel"),
-  targetModule: document.querySelector("#targetModule"),
-  moduleTransitionStudents: document.querySelector("#moduleTransitionStudents"),
-  previewModuleTransition: document.querySelector("#previewModuleTransition"),
+  startModule: document.querySelector("#startModuleCeremony"),
+  moduleConfirm: document.querySelector("#moduleConfirm"),
+  moduleConfirmDetails: document.querySelector("#moduleConfirmDetails"),
+  cancelModuleStart: document.querySelector("#cancelModuleStart"),
+  confirmModuleStart: document.querySelector("#confirmModuleStart"),
   moduleTransitionMessage: document.querySelector("#moduleTransitionMessage"),
-  moduleTransitionPreview: document.querySelector("#moduleTransitionPreview"),
-  moduleTransitionSummary: document.querySelector("#moduleTransitionSummary"),
-  moduleTransitionConfirmation: document.querySelector("#moduleTransitionConfirmation"),
-  applyModuleTransition: document.querySelector("#applyModuleTransition"),
   backupMessage: document.querySelector("#backupMessage"),
   createStudentBackup: document.querySelector("#createStudentBackup"),
   betaMessage: document.querySelector("#betaMessage"),
@@ -1059,78 +1057,62 @@ async function createStudentBackup() {
   }
 }
 
-function renderModuleTransitionPreview(preview) {
-  state.moduleTransition = preview && preview.available ? preview : null;
-  elements.moduleTransitionPreview.hidden = !state.moduleTransition;
-  elements.moduleTransitionConfirmation.value = "";
-  elements.applyModuleTransition.disabled = true;
-  if (!state.moduleTransition) return;
-  const phrase = "МОДУЛЬ " + preview.target_module;
-  elements.moduleTransitionSummary.textContent =
-    "Переход к модулю " + preview.target_module + ". Участников: " + preview.student_count +
-    ". С ненулевым опытом: " + preview.nonzero_count + ". Исключено тестовых героев: " + preview.excluded_count +
-    ". Для подтверждения введите «" + phrase + "».";
-  elements.moduleTransitionConfirmation.placeholder = phrase;
-  elements.moduleTransitionStudents.replaceChildren();
-  (preview.students || []).forEach(function (student) {
-    const item = document.createElement("li");
-    item.textContent = student.display_name + " · " + student.score + " опыта";
-    elements.moduleTransitionStudents.append(item);
-  });
-}
-
-async function previewModuleTransition() {
-  if (!state.isAdmin) return;
-  const target = Number(elements.targetModule.value);
-  renderModuleTransitionPreview(null);
-  elements.previewModuleTransition.disabled = true;
-  elements.targetModule.disabled = true;
-  setMessage(elements.moduleTransitionMessage, "Проверяю состояние базы…", true);
+// The server determines the next available module and checks the snapshot again on apply.
+async function prepareModuleStart() {
+  if (!state.isAdmin || elements.moduleConfirm.open) return;
+  elements.startModule.disabled = true;
+  setMessage(elements.moduleTransitionMessage, "Проверяю следующий модуль…", true);
   try {
-    const result = await state.client.rpc("admin_preview_module_transition", { p_target_module: target });
-    if (result.error) throw new Error(result.error.message);
-    const preview = result.data;
-    if (!preview || !preview.available) {
-      setMessage(elements.moduleTransitionMessage, preview?.reason || "Переход недоступен.");
+    let preview = null;
+    for (const target of [2, 3, 4]) {
+      const result = await state.client.rpc("admin_preview_module_transition", { p_target_module: target });
+      if (result.error) throw new Error(result.error.message);
+      if (result.data && result.data.available) { preview = result.data; break; }
+    }
+    if (!preview) {
+      setMessage(elements.moduleTransitionMessage, "Все доступные модули уже начаты.");
       return;
     }
-    renderModuleTransitionPreview(preview);
-    setMessage(elements.moduleTransitionMessage, "Предварительный просмотр готов. Данные не изменены.", true);
+    state.moduleTransition = preview;
+    elements.moduleConfirmDetails.textContent = "Модуль " + preview.target_module +
+      ". Текущий опыт учеников обнулится. Листья, покупки и комнаты сохранятся.";
+    setMessage(elements.moduleTransitionMessage, "");
+    elements.moduleConfirm.showModal();
+    elements.cancelModuleStart.focus();
   } catch (error) {
-    setMessage(elements.moduleTransitionMessage, "Не удалось проверить переход: " + error.message);
+    setMessage(elements.moduleTransitionMessage, "Не удалось подготовить переход: " + error.message);
   } finally {
-    elements.previewModuleTransition.disabled = false;
-    elements.targetModule.disabled = false;
+    elements.startModule.disabled = false;
   }
 }
 
-async function applyModuleTransition() {
+async function confirmModuleStart() {
   const preview = state.moduleTransition;
-  if (!state.isAdmin || !preview) return;
-  const phrase = "МОДУЛЬ " + preview.target_module;
-  if (elements.moduleTransitionConfirmation.value.trim() !== phrase) return;
-  elements.applyModuleTransition.disabled = true;
-  elements.previewModuleTransition.disabled = true;
-  elements.targetModule.disabled = true;
-  elements.moduleTransitionConfirmation.disabled = true;
-  setMessage(elements.moduleTransitionMessage, "Выполняю переход. Не закрывайте страницу…", true);
+  if (!state.isAdmin || !preview || elements.confirmModuleStart.disabled) return;
+  elements.confirmModuleStart.disabled = true;
+  elements.cancelModuleStart.disabled = true;
+  elements.startModule.disabled = true;
   try {
     const result = await state.client.rpc("admin_apply_module_transition", {
       p_target_module: preview.target_module,
       p_fingerprint: preview.fingerprint,
-      p_confirmation: phrase
+      p_confirmation: "МОДУЛЬ " + preview.target_module
     });
     if (result.error) throw new Error(result.error.message);
-    renderModuleTransitionPreview(null);
-    setMessage(elements.moduleTransitionMessage, "Модуль " + preview.target_module + " начат. Сброшен только текущий опыт.", true);
+    elements.moduleConfirm.close();
+    state.moduleTransition = null;
+    setMessage(elements.moduleTransitionMessage, "Модуль " + preview.target_module + " начат. Листья и покупки сохранены.", true);
+    document.dispatchEvent(new CustomEvent("module-transition-started"));
     await loadStudents();
   } catch (error) {
-    renderModuleTransitionPreview(null);
-    setMessage(elements.moduleTransitionMessage, "Ответ о переходе не получен или переход отклонён. Проверьте этот же модуль повторным просмотром. " + error.message);
+    elements.moduleConfirm.close();
+    state.moduleTransition = null;
+    setMessage(elements.moduleTransitionMessage, "Не удалось подтвердить переход: " + error.message +
+      ". Проверьте состояние перехода перед повторной попыткой.");
   } finally {
-    elements.previewModuleTransition.disabled = false;
-    elements.targetModule.disabled = false;
-    elements.moduleTransitionConfirmation.disabled = false;
+    elements.confirmModuleStart.disabled = false;
+    elements.cancelModuleStart.disabled = false;
+    elements.startModule.disabled = false;
   }
 }
 
@@ -1337,17 +1319,13 @@ function wireEvents() {
   elements.showClosedPurchases.addEventListener("change", loadPurchases);
   elements.refreshPurchases.addEventListener("click", loadPurchases);
   elements.createStudentBackup.addEventListener("click", createStudentBackup);
-  elements.previewModuleTransition.addEventListener("click", previewModuleTransition);
-  elements.targetModule.addEventListener("change", function () {
-    renderModuleTransitionPreview(null);
-    setMessage(elements.moduleTransitionMessage, "");
+  elements.startModule.addEventListener("click", prepareModuleStart);
+  elements.cancelModuleStart.addEventListener("click", function () { elements.moduleConfirm.close(); });
+  elements.moduleConfirm.addEventListener("cancel", function (event) {
+    if (elements.confirmModuleStart.disabled) event.preventDefault();
   });
-  elements.moduleTransitionConfirmation.addEventListener("input", function () {
-    const preview = state.moduleTransition;
-    elements.applyModuleTransition.disabled = !preview ||
-      elements.moduleTransitionConfirmation.value.trim() !== "МОДУЛЬ " + preview.target_module;
-  });
-  elements.applyModuleTransition.addEventListener("click", applyModuleTransition);
+  elements.moduleConfirm.addEventListener("close", function () { state.moduleTransition = null; });
+  elements.confirmModuleStart.addEventListener("click", confirmModuleStart);
   elements.purchaseList.addEventListener("click", function (event) {
     const button = event.target.closest("[data-review-purchase]");
     const row = event.target.closest("[data-purchase-id]");

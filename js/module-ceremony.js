@@ -1,4 +1,4 @@
-// Reusable visual ceremony. No student or module data is changed.
+// Visual ceremony starts after the module transition succeeds.
 const startButton = document.querySelector("#startModuleCeremony");
 const colors = ["#ffd66e", "#fff1b7", "#7ee0c2", "#87cfff", "#e7a5ff", "#ff947c"];
 const countdownMs = 3600;
@@ -118,7 +118,7 @@ if (startButton) {
     closeButton.focus();
     frame = window.requestAnimationFrame(animate);
   }
-  startButton.addEventListener("click", startCeremony);
+  document.addEventListener("module-transition-started", startCeremony);
   closeButton.addEventListener("click", function () { dialog.close(); });
   dialog.addEventListener("close", function () {
     window.cancelAnimationFrame(frame); particles = [];
