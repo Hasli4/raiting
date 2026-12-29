@@ -31,3 +31,21 @@
 @keyframes ceremony-sweep-right { from { transform: rotate(24deg); } to { transform: rotate(-25deg); } }
 @keyframes ceremony-reveal { from { opacity: 0; transform: scale(.72) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .module-launch__button { transition: none; } .ceremony__beam, .ceremony[data-phase="reveal"] .ceremony__title { animation: none; } }
+
+/* Launch stage */
+.module-launch {
+  min-height: clamp(350px, 56vh, 640px);
+  border: 1px solid #a48a50;
+  background: radial-gradient(ellipse at 50% 85%, #987b41 0%, #405847 38%, #203e35 65%, #142d2a 100%);
+  box-shadow: inset 0 0 75px rgba(8, 24, 21, .3), 0 16px 38px rgba(30, 55, 39, .16);
+}
+.module-launch__lights { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.module-launch__lights i { position: absolute; top: -50%; width: 23%; height: 150%; transform-origin: 50% 15%; clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, rgba(255,235,161,.55), rgba(255,219,113,.12) 65%, transparent); animation: launch-light 7s ease-in-out infinite alternate; }
+.module-launch__lights i:nth-child(1) { left: 3%; transform: rotate(-18deg); }
+.module-launch__lights i:nth-child(2) { left: 25%; background: linear-gradient(180deg, rgba(168,237,221,.4), transparent 90%); animation-delay: -3s; }
+.module-launch__lights i:nth-child(3) { right: 25%; animation-delay: -5s; }
+.module-launch__lights i:nth-child(4) { right: 3%; background: linear-gradient(180deg, rgba(223,185,255,.4), transparent 90%); animation-delay: -2s; }
+.module-launch__halo { width: min(60vw, 430px); border-color: rgba(255,220,133,.4); box-shadow: 0 0 0 21px rgba(255,220,133,.035), 0 0 0 22px rgba(255,220,133,.18), 0 0 0 49px rgba(255,220,133,.025), 0 0 0 50px rgba(255,220,133,.12); }
+.module-launch__button { border-color: #ffe3a0; background: linear-gradient(160deg, #376f55, #163d30 60%, #224f3a); box-shadow: 0 5px 0 #102b21, 0 0 0 5px rgba(255,220,133,.19), 0 0 35px rgba(255,199,92,.38), 0 16px 35px rgba(0,0,0,.25); }
+@keyframes launch-light { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+@media (prefers-reduced-motion: reduce) { .module-launch__lights i { animation: none; } }
