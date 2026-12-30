@@ -1,3 +1,4 @@
+import { ROOM_UPGRADE_ITEMS, ROOM_UPGRADE_PRICES, roomUpgradeArt } from "./room-upgrades.js?v=1";
 import "./hero-levels.js?v=1";
 const AVATARS = [
   { id: "fox", label: "Лиса" },
@@ -33,6 +34,7 @@ const SHOP_CATEGORIES = [
       { id: "kitchen", title: "Кухня", subtitle: "Столы, стулья и холодильники разного уровня", icon: "🍳" }
     ]
   },
+  { id: "room_upgrades", title: "Улучшения комнаты", tabTitle: "Апгрейды", subtitle: "Прокачивай основные предметы по очереди", icon: "⬆", fallback: "⬆" },
   { id: "entertainment", itemCategories: ["entertainment"], title: "Развлечения", tabTitle: "Развлечения", subtitle: "Вещи, с которыми герой сможет отдыхать и играть", icon: "★", fallback: "🧸" }
 ];
 
@@ -210,6 +212,9 @@ const state = {
   featureFlags: [],
   isAdmin: false,
   roomLayout: {},
+  roomUpgrades: { bed: 1, computer: 1, chair: 1 },
+  roomUpgradeBusy: false,
+  roomUpgradesReady: false,
   roomInventoryItems: [],
   activeRoomId: "main",
   roomTransitioning: false,
@@ -1252,7 +1257,80 @@ function renderRoomNavigation() {
   elements.roomNext.disabled = state.roomTransitioning;
 }
 
+function renderCoreUpgrades() {
+  ["bed", "computer", "chair"].forEach(function (id) {
+    const element = elements.roomStage.querySelector('[data-room-item="' + id + '"]');
+    if (!element) return;
+    const level = Number(state.roomUpgrades[id]) || 1;
+    element.dataset.upgradeLevel = String(level);
+    let art = element.querySelector(".room-core-upgrade-art");
+    if (level === 1) { if (art) art.remove(); return; }
+    if (!art) {
+      art = document.createElement("span");
+      art.className = "room-core-upgrade-art";
+      element.appendChild(art);
+    }
+    const item = ROOM_UPGRADE_ITEMS.find(function (entry) { return entry.id === id; });
+    element.setAttribute("aria-label", item.names[level - 1]);
+    art.innerHTML = roomUpgradeArt(id, level);
+  });
+}
+
+async function loadRoomUpgrades() {
+  const result = await state.client.rpc("student_room_upgrade_status");
+  if (result.error) {
+    setMessage(elements.shopMessage, "Апгрейды недоступны: " + result.error.message + ". Проверьте обновление базы.");
+    return;
+  }
+  state.roomUpgradesReady = true;
+  state.roomUpgrades = result.data || { bed: 1, computer: 1, chair: 1 };
+  renderCoreUpgrades();
+  if (state.activeShopCategory === "room_upgrades") renderShop(state.shopItems);
+}
+
+function renderRoomUpgradeShop(balance) {
+  elements.shopList.innerHTML = '<section class="shop-section shop-section--tabbed"><div class="shop-section__heading"><span class="shop-section__icon">⬆</span><div><h3>Улучшения комнаты</h3><p>Каждый предмет улучшается отдельно. Сначала купи уровень 2, затем уровень 3.</p></div></div><div class="shop-section__items">' +
+    ROOM_UPGRADE_ITEMS.map(function (item) {
+      const current = Number(state.roomUpgrades[item.id]) || 1;
+      const next = current + 1;
+      const price = next <= 3 ? ROOM_UPGRADE_PRICES[item.id][next - 1] : 0;
+      const preview = next <= 3 ? next : 3;
+      return '<article class="shop-item room-upgrade-card"><div class="room-upgrade-card__art">' + roomUpgradeArt(item.id, preview) + '</div>' +
+        '<div class="shop-item__main"><div><span class="shop-item__category">Уровень ' + current + ' из 3</span><strong>' + item.title + '</strong><p>Сейчас: ' + item.names[current - 1] + '</p>' +
+        '<p>' + (next <= 3 ? 'Следующий: ' + item.names[next - 1] : 'Все улучшения открыты') + '</p></div></div>' +
+        '<div class="shop-item__action"><span class="shop-item__price">' + (next <= 3 ? '🍃 ' + price : '✓ Максимум') + '</span>' +
+        '<button class="shop-buy" type="button" data-buy-room-upgrade="' + item.id + '" data-level="' + next + '"' +
+        (next > 3 || balance < price || state.roomUpgradeBusy || !state.roomUpgradesReady ? " disabled" : "") + '>' +
+        (next > 3 ? "Улучшено" : !state.roomUpgradesReady ? "Недоступно" : balance < price ? "Не хватает листьев" : "Улучшить до " + next) + '</button></div></article>';
+    }).join("") + '</div></section>';
+}
+
+async function buyRoomUpgrade(id, level) {
+  if (state.roomUpgradeBusy || !state.roomUpgradesReady || !state.student || !ROOM_UPGRADE_PRICES[id] || level !== Number(state.roomUpgrades[id]) + 1 || level > 3) return;
+  const price = ROOM_UPGRADE_PRICES[id][level - 1];
+  if (!window.confirm("Потратить " + price + " листьев на улучшение?")) return;
+  state.roomUpgradeBusy = true;
+  renderShop(state.shopItems);
+  try {
+    const result = await state.client.rpc("student_buy_room_upgrade", { p_item: id, p_level: level });
+    if (result.error) throw result.error;
+    state.roomUpgrades = result.data.upgrades;
+    state.student.wallet_balance = Number(result.data.wallet_balance);
+    renderCoreUpgrades();
+    renderStudent();
+    setMessage(elements.shopMessage, "Улучшение куплено и установлено в основной комнате!", true);
+    await loadShop();
+  } catch (error) {
+    setMessage(elements.shopMessage, "Не удалось подтвердить покупку: " + error.message + ". Обнови кабинет перед повтором.");
+    await loadRoomUpgrades();
+  } finally {
+    state.roomUpgradeBusy = false;
+    renderShop(state.shopItems);
+  }
+}
+
 function renderRoom() {
+  renderCoreUpgrades();
   const pinned = state.activeRoomId === "main"
     ? state.roomInventoryItems.filter(isPinnedRoomDecoration)
     : [];
@@ -1343,11 +1421,12 @@ function renderShopBeta(items, walletBalance) {
   state.activeShopCategory = category.id;
   elements.shopTabs.innerHTML = SHOP_CATEGORIES.map(function (item) {
     const selected = item.id === category.id;
-    const count = shopItemsForCategory(items, item).length;
+    const count = item.id === "room_upgrades" ? ROOM_UPGRADE_ITEMS.length : shopItemsForCategory(items, item).length;
     return '<button class="shop-tab' + (selected ? " is-selected" : "") + '" type="button" role="tab" aria-selected="' + selected + '" data-shop-category="' + item.id + '"><span aria-hidden="true">' + item.icon + '</span>' + (item.tabTitle || item.title) + '<small>' + count + '</small></button>';
   }).join("");
   elements.shopTabs.hidden = false;
   const categoryItems = shopItemsForCategory(items, category);
+  if (category.id === "room_upgrades") { renderRoomUpgradeShop(walletBalance); return; }
   if (!categoryItems.length) {
     elements.shopList.innerHTML = '<article class="shop-placeholder"><span>' + category.fallback + '</span><div><strong>В этом разделе пока пусто</strong><p>Новые предметы и возможности скоро появятся в лавке.</p></div></article>';
     return;
@@ -1361,9 +1440,9 @@ function renderShopBeta(items, walletBalance) {
 function renderShop(items) {
   state.shopItems = items;
   renderRoom();
-  if (!items.length) {
-    elements.shopTabs.hidden = true;
-    elements.shopList.innerHTML = '<article class="shop-placeholder"><span>✦</span><div><strong>Лавка готовится к открытию</strong><p>Здесь появятся скины, одежда и дополнительные награды от преподавателя.</p></div></article>';
+  if (!items.length && state.activeShopCategory !== "room_upgrades") {
+    elements.shopTabs.hidden = false;
+    renderShopBeta(items, Number(state.student?.wallet_balance || 0));
     return;
   }
   const walletBalance = Number(state.student?.wallet_balance || 0);
@@ -1439,7 +1518,7 @@ async function buyShopItem(itemId) {
 
   const purchase = result.data && result.data[0];
   if (purchase) state.student.wallet_balance = Number(purchase.wallet_balance);
-  await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory()]);
+  await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory(), loadRoomUpgrades()]);
   setMessage(
     elements.shopMessage,
     purchase?.status === "requested"
@@ -1615,7 +1694,7 @@ async function routeSession() {
     elements.changePassword.hidden = false;
     elements.signOut.hidden = false;
     elements.teacherPanelLink.hidden = !state.isAdmin;
-    await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory()]);
+    await Promise.all([loadShop(), loadAccessoryInventory(), loadRoomInventory(), loadRoomUpgrades()]);
     startRoomHeroBehavior();
   } catch (error) {
     await state.client.auth.signOut({ scope: "local" });
@@ -1744,7 +1823,7 @@ async function connect() {
             state.selectedCrownScale = normalizeCrownScale(payload.new.crown_scale);
           }
           renderStudent();
-          Promise.all([loadAccessoryInventory(), loadShop(), loadRoomInventory()]);
+          Promise.all([loadAccessoryInventory(), loadShop(), loadRoomInventory(), loadRoomUpgrades()]);
         }
       })
       .subscribe();
@@ -1878,6 +1957,8 @@ function wireEvents() {
     updateRoomRotation(state.roomSelectedId, current.rotation + delta);
   });
   elements.shopList.addEventListener("click", function (event) {
+    const upgrade = event.target.closest("[data-buy-room-upgrade]");
+    if (upgrade && !upgrade.disabled) buyRoomUpgrade(upgrade.dataset.buyRoomUpgrade, Number(upgrade.dataset.level));
     const button = event.target.closest("[data-buy-shop-item]");
     if (button && !button.disabled) buyShopItem(button.dataset.buyShopItem);
     const customButton = event.target.closest("[data-request-custom-accessory]");

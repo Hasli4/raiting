@@ -158,7 +158,7 @@
 .room-computer__tower::before { position: absolute; top: 13px; left: 9px; width: 9px; height: 9px; border-radius: 50%; background: #a9d567; box-shadow: 0 17px 0 -2px #adad9c; content: ""; }
 .room-computer__keyboard { position: absolute; bottom: 37px; left: 14px; width: 91px; height: 15px; border-radius: 4px 4px 7px 7px; background: repeating-linear-gradient(90deg, #ded8c9 0 6px, #73756c 6px 8px); transform: skewX(-22deg); }
 .room-chair { position: absolute; bottom: var(--room-y, 10%); left: var(--room-x, 67%); width: 62px; height: 96px; transform: translate(-50%, 50%) rotate(5deg) rotate(var(--room-rotation, 0deg)) scale(var(--room-scale, 1)); filter: drop-shadow(0 10px 5px rgba(54, 59, 36, .18)); }
-.room-chair span { position: absolute; top: 5px; left: 8px; width: 47px; height: 28px; border-radius: 8px 8px 5px 5px; background: #a8794c; box-shadow: inset 0 -6px 0 #7f593c; }
+.room-chair > span:not(.room-core-upgrade-art) { position: absolute; top: 5px; left: 8px; width: 47px; height: 28px; border-radius: 8px 8px 5px 5px; background: #a8794c; box-shadow: inset 0 -6px 0 #7f593c; }
 .room-chair i { position: absolute; top: 31px; left: 13px; width: 37px; height: 22px; border-radius: 4px; background: #b38454; box-shadow: inset 0 -6px 0 #895f40; }
 .room-chair::before, .room-chair::after { position: absolute; top: 51px; width: 8px; height: 43px; background: #724d35; content: ""; }
 .room-chair::before { left: 16px; transform: rotate(7deg); } .room-chair::after { right: 14px; transform: rotate(-7deg); }
@@ -519,3 +519,16 @@
   .room-inventory__grid { gap: 5px; }
   .shop-tabs { margin-top: 17px; }
 }
+
+/* Fixed room furniture upgrades retain the original placement and transforms. */
+[data-room-core][data-upgrade-level="2"], [data-room-core][data-upgrade-level="3"] { isolation: isolate; }
+[data-room-core][data-upgrade-level="2"] > :not(.room-core-upgrade-art),
+[data-room-core][data-upgrade-level="3"] > :not(.room-core-upgrade-art) { display: none; }
+.room-computer[data-upgrade-level="2"]::before, .room-computer[data-upgrade-level="2"]::after,
+.room-computer[data-upgrade-level="3"]::before, .room-computer[data-upgrade-level="3"]::after,
+.room-chair[data-upgrade-level="2"]::before, .room-chair[data-upgrade-level="2"]::after,
+.room-chair[data-upgrade-level="3"]::before, .room-chair[data-upgrade-level="3"]::after { display: none; }
+.room-core-upgrade-art { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.room-core-upgrade-art .room-upgrade-art { width: 100%; height: 100%; overflow: visible; }
+.room-upgrade-card__art { display: grid; place-items: center; height: 112px; padding: 8px; border-radius: 12px; background: linear-gradient(140deg, #f8edda, #e1efdf); }
+.room-upgrade-card__art svg { width: 100%; height: 100%; }
